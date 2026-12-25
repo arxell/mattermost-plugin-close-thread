@@ -51,6 +51,18 @@ func canOpen(post *model.Post, userID string, moderator bool) bool {
 	return post.UserId == userID && propValue(post, propClosedBy) == userID
 }
 
+// mayChange reports whether the user may ask to close or to open the thread.
+// Closing follows canClose and opening follows canOpen — and the state the
+// thread is in already is the author's and a moderator's to ask for, whoever
+// closed the thread: nothing comes of it, so nobody is refused it.
+func mayChange(post *model.Post, userID string, moderator, closeThread bool) bool {
+	if !closeThread && isClosed(post) {
+		return canOpen(post, userID, moderator)
+	}
+
+	return canClose(post, userID, moderator)
+}
+
 // sameLock reports whether newPost carries the very lock record oldPost has.
 func sameLock(newPost, oldPost *model.Post) bool {
 	return isClosed(newPost) &&

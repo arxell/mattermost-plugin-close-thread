@@ -109,5 +109,6 @@ need. What they cannot see is listed in `AGENTS.md`.
 ## Releases
 
 Tags are created only on explicit request, never automatically; the version
-bump and the CHANGELOG entry travel in a pull request like everything else.
+bump and the CHANGELOG entry travel in a pull request like everything else,
+and the release job refuses a tag without them.
 See [README](README.md), "Release process".

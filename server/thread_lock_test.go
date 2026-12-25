@@ -8,9 +8,10 @@ import (
 
 func makePost(props model.StringInterface) *model.Post {
 	return &model.Post{
-		Id:     model.NewId(),
-		UserId: "author",
-		Props:  props,
+		Id:        model.NewId(),
+		UserId:    "author",
+		ChannelId: channelID,
+		Props:     props,
 	}
 }
 
@@ -20,6 +21,39 @@ func makeClosedPost(by string, at any) *model.Post {
 		propClosedBy: by,
 		propClosedAt: at,
 	})
+}
+
+func TestMayChange(t *testing.T) {
+	tests := []struct {
+		name     string
+		post     *model.Post
+		userID   string
+		moder    bool
+		closing  bool
+		expected bool
+	}{
+		{"the author closes their open thread", makePost(nil), "author", false, true, true},
+		{"a moderator closes an open thread", makePost(nil), "moderator", true, true, true},
+		{"another member cannot close an open thread", makePost(nil), "other", false, true, false},
+		{"closing a closed thread changes nothing, author", makeClosedPost("author", int64(1)), "author", false, true, true},
+		{"closing a closed thread changes nothing, moderator", makeClosedPost("author", int64(1)), "moderator", true, true, true},
+		{"another member cannot close a closed thread", makeClosedPost("author", int64(1)), "other", false, true, false},
+		{"the author opens the thread they closed", makeClosedPost("author", int64(1)), "author", false, false, true},
+		{"the author cannot open a moderator's closure", makeClosedPost("moderator", int64(1)), "author", false, false, false},
+		{"a moderator opens someone else's closure", makeClosedPost("author", int64(1)), "moderator", true, false, true},
+		{"another member cannot open a closed thread", makeClosedPost("moderator", int64(1)), "other", false, false, false},
+		{"opening an open thread changes nothing, author", makePost(nil), "author", false, false, true},
+		{"opening an open thread changes nothing, moderator", makePost(nil), "moderator", true, false, true},
+		{"another member cannot open an open thread", makePost(nil), "other", false, false, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := mayChange(tt.post, tt.userID, tt.moder, tt.closing); got != tt.expected {
+				t.Errorf("mayChange() = %v, want %v", got, tt.expected)
+			}
+		})
+	}
 }
 
 func TestIsClosed(t *testing.T) {

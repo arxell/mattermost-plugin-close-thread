@@ -4,6 +4,11 @@ BUNDLE_NAME := $(PLUGIN_ID)-$(PLUGIN_VERSION).tar.gz
 
 GO ?= $(shell command -v go 2> /dev/null)
 
+# The OpenSpec CLI the specifications are validated with, pinned: a new
+# release of the CLI must not change what CI accepts overnight. CI reaches
+# it through `make spec-validate`; bump it here, on purpose.
+OPENSPEC := @fission-ai/openspec@2.4.2
+
 # Server binaries to ship, one per platform listed in plugin.json
 # (server.executables). Override for a quick local build:
 #   make dist PLATFORMS=linux-amd64
@@ -15,7 +20,7 @@ SERVER_DIST := server/dist
 SERVER_SOURCES := $(wildcard server/*.go) go.mod go.sum
 SERVER_BINARIES := $(addprefix $(SERVER_DIST)/plugin-,$(PLATFORMS))
 
-.PHONY: all apply webapp server bundle dist clean check check-style test check-spec coverage watch deploy
+.PHONY: all apply webapp server bundle dist clean check check-style test spec-validate check-spec coverage watch deploy
 
 all: dist
 
@@ -52,20 +57,26 @@ dist: bundle
 check: apply webapp/node_modules
 	cd webapp && npm run check-types
 
+# gofmt from the toolchain that vets: a gofmt missing from the PATH used to
+# make the format check pass on an empty list.
 check-style: apply webapp/node_modules
 	cd webapp && npm run lint && npm run check-types
-	cd server && $(GO) vet ./... && test -z "$$(gofmt -l .)"
+	cd server && $(GO) vet ./... && test -z "$$("$(shell $(GO) env GOROOT)/bin/gofmt" -l .)"
 
+# The glob is Node's own: a directory given to --test is understood from
+# Node 26 only, and CI runs the version webapp/.nvmrc names.
 test: apply webapp/node_modules
 	$(GO) test ./server/...
 	cd webapp && npm run test
-	node --test scripts/
+	node --test "scripts/*.test.mjs"
+
+spec-validate:
+	npx -y $(OPENSPEC) validate --all --strict
 
 # The gate of a pull request, as CI runs it: the specifications validate, and
 # a change to what the plugin does comes with an OpenSpec change. BASE_REF is
 # the branch the pull request is opened against; origin/main unless said.
-check-spec:
-	npx -y @fission-ai/openspec@latest validate --all --strict
+check-spec: spec-validate
 	BASE_REF=$${BASE_REF:-origin/main} node scripts/check-openspec.mjs
 
 coverage: apply webapp/node_modules
@@ -74,11 +85,12 @@ coverage: apply webapp/node_modules
 watch: apply webapp/node_modules
 	cd webapp && npm run build:watch
 
+# -S: a failed upload or enable says why, not only "Error 22".
 deploy: dist
-	curl -sf -H "Authorization: Bearer $(MM_ADMIN_TOKEN)" \
+	curl -sSf -H "Authorization: Bearer $(MM_ADMIN_TOKEN)" \
 	-F plugin=@dist/$(BUNDLE_NAME) -F force=true \
 	$(MM_SERVICESETTINGS_SITEURL)/api/v4/plugins
-	curl -sf -X POST -H "Authorization: Bearer $(MM_ADMIN_TOKEN)" \
+	curl -sSf -X POST -H "Authorization: Bearer $(MM_ADMIN_TOKEN)" \
 	$(MM_SERVICESETTINGS_SITEURL)/api/v4/plugins/$(PLUGIN_ID)/enable
 	@echo "Deployed and enabled $(PLUGIN_ID) on $(MM_SERVICESETTINGS_SITEURL)"
 

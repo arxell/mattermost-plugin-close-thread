@@ -21,6 +21,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 BASE = os.environ.get('MM_BASE', 'http://localhost:8065').rstrip('/')
 CHANNEL = os.environ.get('MM_CHANNEL', '')
@@ -103,12 +104,13 @@ def main():
     sasha_t, sasha = login(OTHERS[1])
     ilya_id, sasha_id = ilya['id'], sasha['id']
     created = []
+    created_channels = []
 
     def me(token):
         return call('GET', P + '/me', token)
 
-    def new_root(token, message):
-        status, body = call('POST', '/api/v4/posts', token, {'channel_id': CHANNEL, 'message': message})
+    def new_root(token, message, channel=CHANNEL):
+        status, body = call('POST', '/api/v4/posts', token, {'channel_id': channel, 'message': message})
         assert status == 201, (status, body)
         created.append(body['id'])
         return body['id']
@@ -160,6 +162,9 @@ def main():
         check('the lock is recorded in the root post props',
               record.get('thread_locked') == 'true' and record.get('thread_locked_by') == ilya_id and isinstance(record.get('thread_locked_at'), int),
               record)
+        status, body = lock(ilya_t, root)
+        check('closing a thread that is closed changes nothing: 200, the record as it was',
+              (status, body) == (200, {'post_id': root, 'closed': True}) and props(root) == record, (status, props(root)))
 
         status, body = reply(sasha_t, root)
         check('a member\'s reply is declined: 400', status == 400 and body.get('message') == 'Post rejected by plugin. ' + CLOSED_EN, (status, body))
@@ -197,6 +202,10 @@ def main():
         check('the record is gone, other props stay', not any(k in props(root) for k in ('thread_locked', 'thread_locked_by', 'thread_locked_at')), props(root))
         status, body = reply(sasha_t, root, 'after reopening')
         check('replies are accepted again: 201', status == 201, (status, body))
+        status, body = unlock(ilya_t, root)
+        check('opening a thread that is open changes nothing: 200', (status, body) == (200, {'post_id': root, 'closed': False}), (status, body))
+        status, body = unlock(sasha_t, root)
+        check('...and another member is refused on it as on a closed one: 403', status == 403, (status, body))
 
         print('\n--- a moderator from the settings')
         set_moderators(sasha['username'])
@@ -247,6 +256,48 @@ def main():
         finally:
             call('PUT', f'/api/v4/users/{ilya_id}/patch', admin_t, {'locale': ilya['locale'] or 'en'})
 
+        print('\n--- a channel the caller cannot read')
+        # A private channel ilya creates: of the three only ilya is in it.
+        team = call('GET', '/api/v4/channels/' + CHANNEL, admin_t)[1]
+        status, private = call('POST', '/api/v4/channels', ilya_t,
+                               {'team_id': team['team_id'], 'name': 'close-thread-check-' + uuid.uuid4().hex[:8],
+                                'display_name': 'Close Thread check (private)', 'type': 'P'})
+        assert status == 201, (status, private)
+        private_id = private['id']
+        created_channels.append(private_id)
+        secret = new_root(ilya_t, 'close-thread check: a private channel', private_id)
+        created.remove(secret)  # the channel goes with its posts, in the cleanup
+        status, body = lock(ilya_t, secret)
+        check('the author closes a thread there: 200', (status, body) == (200, {'post_id': secret, 'closed': True}), (status, body))
+        status, body = call('POST', f'/api/v4/channels/{private_id}/members', ilya_t, {'user_id': sasha_id})
+        check('sasha is added to the channel for the check', status == 201, (status, body))
+        status, body = lock(sasha_t, secret)
+        check('a member who is neither the author nor a moderator: 403', status == 403, (status, body))
+        status, body = unlock(sasha_t, secret)
+        check('...and cannot open it either: 403', status == 403, (status, body))
+
+        call('DELETE', f'/api/v4/channels/{private_id}/members/{sasha_id}', ilya_t)
+        unknown = lock(sasha_t, 'aaaaaaaaaaaaaaaaaaaaaaaaaa')
+        check('a member of another channel gets the answer to an unknown post: 404', lock(sasha_t, secret) == unknown == (404, 'post not found\n'), (lock(sasha_t, secret), unknown))
+        set_moderators(sasha['username'])
+        status, body = lock(sasha_t, secret)
+        check('a moderator who is not in the channel gets the same 404', (status, body) == unknown, (status, body))
+        check('...and the thread is as it was', props(secret).get('thread_locked_by') == ilya_id, props(secret))
+        set_moderators('')
+
+        status, body = unlock(admin_t, secret)
+        check('a system admin who is not in the channel opens it: 200', (status, body) == (200, {'post_id': secret, 'closed': False}), (status, body))
+        status, body = lock(admin_t, secret)
+        check('...and closes it', (status, body) == (200, {'post_id': secret, 'closed': True}) and props(secret).get('thread_locked_by') == admin['id'], (status, props(secret)))
+
+        status, _ = call('DELETE', f'/api/v4/channels/{private_id}/members/{ilya_id}', ilya_t)
+        check('the author leaves the channel', status == 200, status)
+        status, body = unlock(ilya_t, secret)
+        check('the author, out of the channel, gets the same 404', (status, body) == unknown, (status, body))
+        status, body = lock(ilya_t, secret)
+        check('...and cannot close it either: 404', (status, body) == unknown, (status, body))
+        check('...the thread is as it was', props(secret).get('thread_locked_by') == admin['id'], props(secret))
+
         print('\n--- the thread left by the setup')
         status, body = lock(admin_t, DEMO)
         check('the admin closes it: 200', (status, body) == (200, {'post_id': DEMO, 'closed': True}), (status, body))
@@ -295,6 +346,9 @@ def main():
         for post_id in created:
             status, _ = call('DELETE', '/api/v4/posts/' + post_id, ilya_t)
             print('      deleted', post_id, status)
+        for channel_id in created_channels:
+            status, _ = call('DELETE', '/api/v4/channels/' + channel_id, admin_t)
+            print('      deleted channel', channel_id, status)
         if original_moderators is not None:
             set_moderators(original_moderators)
 

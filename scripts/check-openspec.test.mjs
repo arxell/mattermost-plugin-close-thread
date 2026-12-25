@@ -1,4 +1,4 @@
-// Run with `node --test scripts/` (also part of `make test`).
+// Run with `node --test "scripts/*.test.mjs"` (also part of `make test`).
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';

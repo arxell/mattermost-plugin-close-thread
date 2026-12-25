@@ -7,7 +7,7 @@ not local: they post, delete and change the Moderators setting.
 
 ```bash
 MM_BASE=http://localhost:8066 MM_CHANNEL=<channel id> MM_DEMO=<post id> \
-    python3 e2e/api-check.py     # through the REST API: 48 checks
+    python3 e2e/api-check.py     # through the REST API: 64 checks
 MM_BASE=http://localhost:8066 MM_CHANNEL=<channel id> MM_DEMO=<post id> \
     node e2e/ui-check.mjs shots  # in a headless Chrome, with real key events: 32 checks
 ```
@@ -30,7 +30,11 @@ can answer it, the author included; the lock survives edits that drop it and
 lets edits through that keep it; the author reopens the thread they closed; a
 moderator from the settings closes and opens other authors' threads; routes
 that are not a thread root or do not exist; messages in the user's language;
-requests through a browser session with and without the CSRF token.
+requests through a browser session with and without the CSRF token; a thread
+in a private channel, where a member of another channel, a moderator who is
+not in it and the author removed from it all get the answer to an unknown post
+and a system admin passes; opening a thread that is open and closing one that
+is closed, which change nothing.
 
 `ui-check.mjs` — the badge and the hidden Reply icon of a closed thread; the
 menu items offered per state; closing from the menu and the badge appearing

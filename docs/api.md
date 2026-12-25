@@ -59,6 +59,19 @@ version** — the undocumented parts can change without notice.
   (`MMAUTHTOKEN`, `MMUSERID`, `MMCSRF`) only when the request carries
   `X-Requested-With`; otherwise the token comes in the `Token` header alone.
 
+### The plugin API is trusted
+
+**Tried on 11.11.4 and 12.2.1 (`e2e/api-check.py`).**
+
+- `API.GetPost` answers for any post of the server. It asks nothing of the
+  rights of the user on whose behalf the plugin calls: a plugin is trusted
+  code, and the checks a REST route makes are not made here.
+- `API.HasPermissionToChannel(userID, channelID, model.PermissionReadChannel)`
+  is the server's own answer to who may read a channel: true for a member of
+  the channel and for a system admin in every channel, false for anyone else —
+  the author of a post removed from its private channel included, and a
+  moderator of this plugin who is not in it.
+
 ## Server hooks
 
 **Read at v12.2.1 and v11.11.4 (`server/channels/app/guarded_hooks.go`); tried on both.**
@@ -120,8 +133,9 @@ version** — the undocumented parts can change without notice.
 
 - The reply icon of a post is the button whose `id` ends in
   `_commentIcon_<post id>` (localized `aria-label`). The plugin hides it with
-  CSS: `.post:has(.close-thread-badge) button[id*='_commentIcon_']`, which
-  needs a browser with `:has()`.
+  CSS: `.post:has(.close-thread-badge) button[aria-label='reply' i]` and the
+  same for `button[id*='_commentIcon_']` (`webapp/src/styles/close_thread.scss`),
+  which needs a browser with `:has()`.
 - A post in the center channel is `#post_<post id>`, the root post of a thread
   in its views `#rhsPost_<post id>`; the toolbar of a post is rendered only
   while the post is hovered.

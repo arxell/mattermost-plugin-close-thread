@@ -86,6 +86,9 @@ done, install the bundle on a local server and check through the REST API that:
 - an ordinary edit of any post still works — **every** edit, in any thread;
 - the plugin's own lock and unlock routes answer 200 and change the props;
 - a user who is not a moderator gets 403 on someone else's thread;
+- a user who cannot read the channel — removed from it, or a moderator who
+  was never in it — gets 404 on the lock and unlock routes, word for word the
+  answer to a post that does not exist;
 - in the web app: the badge, the menu items, and a closed thread opened in the
   sidebar, on the Threads page and in its own window — no reply box, the reason
   in its place and holding the focus, and text typed with real key events
@@ -134,7 +137,10 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
 
 - The npm package is `@fission-ai/openspec` (2.4.2 at the time of writing);
   plain `openspec` on npm is an empty placeholder. There is no root
-  `package.json`, hence `npx`.
+  `package.json`, hence `npx`. The gate runs the CLI pinned (`OPENSPEC` in
+  the Makefile; CI through `make spec-validate`), so that a new release of
+  the CLI cannot change what a pull request needs overnight. The interactive
+  commands above may take `@latest`; bump the pin on purpose.
 - A new capability's delta needs a `## Purpose`; requirements use the whole
   words `SHALL` or `MUST`; scenarios are `#### Scenario:` with `- **WHEN**` /
   `- **THEN**`.
@@ -154,7 +160,9 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
 - Releases are tag-driven only: `git tag vX.Y.Z` (with `plugin.json` version
   bumped to match) triggers the release job — never create releases or tags
   manually without an explicit request. The bundle version comes from the git
-  tag via `sync-manifest.mjs`.
+  tag via `sync-manifest.mjs`. The release job refuses a tag that differs
+  from the version `plugin.json` declares, or that has no entry in the
+  CHANGELOG.
 - One server binary serves Mattermost 11.x and 12.x: both run the plugin over
   `hashicorp/go-plugin` v1.8.0. The module is built against the SDK 11.11 uses
   (`server/public` v0.4.4); bump it only for a reason and re-test on both.
@@ -232,6 +240,22 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
 17. **`GET /api/v4/posts/<id>/thread` returns `posts` as an array on 12.2.1
     and as a map on 11.11.4.** Count replies in a way that works for both, or a
     check passes vacuously comparing `undefined` with `undefined`.
+18. **CI runs the Node that `webapp/.nvmrc` names, not the one on the
+    developer's machine.** A directory given to `node --test` is understood from
+    Node 26 only: `node --test scripts/` passed on a developer's Node 26 and
+    failed every CI run on Node 24 with `Cannot find module` — and a pull
+    request with that red `ci` was merged. The gate's tests are run with a
+    glob; run the checks under the version of `.nvmrc` before calling a change
+    done, and read the checks of a pull request before merging it.
+19. **The plugin API is trusted and checks nothing.** `API.GetPost` hands out
+    any post of the server, whatever the rights of the user on whose behalf
+    the plugin asks. A route that takes a post ID from a user asks for the
+    right to read the channel itself
+    (`API.HasPermissionToChannel(…, model.PermissionReadChannel)`): without
+    it, the author removed from a private channel — and a listed moderator, in
+    any private channel of the server — closed threads they cannot see. The
+    answer is true for a member of the channel and for a system admin in every
+    channel, and for nobody else (tried on both versions, `e2e/api-check.py`).
 
 ## User decisions that must not be violated
 
@@ -241,6 +265,10 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
   admin or an account named in the Moderators setting.
 - A closure made by a moderator is lifted only by a moderator; the author of the
   post reopens only the thread they closed themselves.
+- Only someone who can read the channel the thread is in closes or opens it.
+  The author removed from the channel and a moderator who is not in it get the
+  answer to a post that does not exist; system admins, who read every channel,
+  are not held back.
 - The lock is stored in the props of the root post (`thread_locked`,
   `thread_locked_by`, `thread_locked_at`), not in the plugin's KV store.
 - An ordinary edit of the root post cannot remove the lock.
@@ -289,6 +317,12 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
 - The vitest configuration is `vitest.config.mts`: the package is CommonJS, and
   Vite's native config loader warns about ESM syntax in a `.ts` config and
   plans to refuse it. Keep the `.mts` name.
+- The `go` directive of `go.mod` is the toolchain CI builds with (`setup-go`
+  reads it): keep it on the current patch release of its line. Go 1.26.7
+  carried twelve vulnerabilities `govulncheck` found reachable; 1.26.12 none.
+  `webapp/.nvmrc` is the Node CI and the checks run on.
+- Dependabot leaves the Mattermost SDK and the majors of the libraries the
+  host provides alone (`.github/dependabot.yml`).
 - The server binary is built with `-trimpath` and `CGO_ENABLED=0`, one per
   platform listed in `plugin.json` (`server.executables`).
 - Verified on Mattermost 11.11.4 and 12.2.1. When that changes, re-verify
