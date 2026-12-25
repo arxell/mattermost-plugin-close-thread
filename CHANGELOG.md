@@ -50,6 +50,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   download-artifact v8.
 - Dependabot leaves the Mattermost SDK and the majors of the libraries the
   host provides alone.
+- The build and test dependencies of the web app are updated — @babel/core
+  7.29.21, webpack 5.114.4, vitest and @vitest/coverage-v8 5.1.2 — and `npm
+  audit` reports seven advisories instead of twenty-one, all of them minimatch
+  under the lint plugin: lint-time only, nothing of it ships in the bundle.
 
 ### Fixed
 

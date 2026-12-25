@@ -320,9 +320,13 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
 - The `go` directive of `go.mod` is the toolchain CI builds with (`setup-go`
   reads it): keep it on the current patch release of its line. Go 1.26.7
   carried twelve vulnerabilities `govulncheck` found reachable; 1.26.12 none.
+  `engines.node` of the web app says what jsdom and vitest require, and
   `webapp/.nvmrc` is the Node CI and the checks run on.
 - Dependabot leaves the Mattermost SDK and the majors of the libraries the
-  host provides alone (`.github/dependabot.yml`).
+  host provides alone (`.github/dependabot.yml`). What `npm audit` still
+  reports comes with `@mattermost/eslint-plugin`, which depends on
+  `typescript-eslint` 7 and its `minimatch`: lint-time only, and gone when
+  Mattermost publishes a plugin built for `typescript-eslint` 8.
 - The server binary is built with `-trimpath` and `CGO_ENABLED=0`, one per
   platform listed in `plugin.json` (`server.executables`).
 - Verified on Mattermost 11.11.4 and 12.2.1. When that changes, re-verify
