@@ -4,17 +4,22 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/mattermost/mattermost/server/public/model"
 	"github.com/mattermost/mattermost/server/public/plugin"
 )
 
+// channelID is the channel the posts of the tests are in.
+const channelID = "channel"
+
 // fakeAPI answers the calls the plugin makes and records the updates. It
 // behaves like the server where it matters here: posts handed out have made a
-// round trip through JSON, and every update goes through the plugin's own
-// MessageWillBeUpdated hook. Every other method of the plugin API is left
-// nil, so an unexpected dependency shows up as a panic in the tests.
+// round trip through JSON, every update goes through the plugin's own
+// MessageWillBeUpdated hook, and the right to read a channel is granted as the
+// server grants it. Every other method of the plugin API is left nil, so an
+// unexpected dependency shows up as a panic in the tests.
 type fakeAPI struct {
 	plugin.API
 
@@ -22,6 +27,8 @@ type fakeAPI struct {
 	posts    map[string]*model.Post
 	users    map[string]*model.User
 	updated  []*model.Post
+	// members, by channel ID: the users who can read it.
+	members map[string]map[string]bool
 
 	plugin *Plugin
 }
@@ -31,11 +38,43 @@ func newFakeAPI(moderators string) *fakeAPI {
 		settings: map[string]any{"moderators": moderators},
 		posts:    map[string]*model.Post{},
 		users:    map[string]*model.User{},
+		members:  map[string]map[string]bool{},
 	}
 }
 
-func (a *fakeAPI) addUser(id, username, roles, locale string) {
+// addUser gives the user the channels they can read.
+func (a *fakeAPI) addUser(id, username, roles, locale string, channels ...string) {
 	a.users[id] = &model.User{Id: id, Username: username, Roles: roles, Locale: locale}
+	for _, channelID := range channels {
+		a.addMember(id, channelID)
+	}
+}
+
+func (a *fakeAPI) addMember(userID, channelID string) {
+	if a.members[channelID] == nil {
+		a.members[channelID] = map[string]bool{}
+	}
+
+	a.members[channelID][userID] = true
+}
+
+func (a *fakeAPI) removeMember(userID, channelID string) {
+	delete(a.members[channelID], userID)
+}
+
+func (a *fakeAPI) HasPermissionToChannel(userID, channelID string, permission *model.Permission) bool {
+	if permission != model.PermissionReadChannel {
+		// The plugin asks the server for nothing else of a channel.
+		panic("HasPermissionToChannel: unexpected permission " + permission.Id)
+	}
+
+	// The server: a member of the channel has the right, a system admin has
+	// it in every channel, and nobody else does.
+	if user := a.users[userID]; user != nil && strings.Contains(user.Roles, "system_admin") {
+		return true
+	}
+
+	return a.members[channelID][userID]
 }
 
 func (a *fakeAPI) LoadPluginConfiguration(dest any) error {
@@ -234,7 +273,7 @@ func TestOnlyThePluginsOwnUnlockRemovesTheLock(t *testing.T) {
 func TestConfigurationChangeTakesEffectAtOnce(t *testing.T) {
 	root := makePost(nil)
 	p, api := newTestPlugin(t, "", root)
-	api.addUser("ilya", "ilya", "system_user", "en")
+	api.addUser("ilya", "ilya", "system_user", "en", channelID)
 
 	if rec := request(t, p, http.MethodPost, "/threads/"+root.Id+"/lock", "ilya"); rec.Code != http.StatusForbidden {
 		t.Fatalf("before the change: status %d, want %d", rec.Code, http.StatusForbidden)

@@ -37,7 +37,9 @@ type meResponse struct {
 // so it cannot be forged.
 //
 // The lock is saved by the plugin rather than through the ordinary post edit,
-// so a moderator needs no right to edit someone else's post.
+// so a moderator needs no right to edit someone else's post. What they do
+// need is the right to read the channel: the plugin API is trusted and checks
+// nothing, so the plugin asks the server itself (see serveSetClosed).
 func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Request) {
 	userID := r.Header.Get(userIDHeader)
 	if userID == "" {
@@ -77,6 +79,14 @@ func (p *Plugin) serveSetClosed(w http.ResponseWriter, userID, rootID string, cl
 		return
 	}
 
+	// A thread in a channel the user cannot read does not exist for them: the
+	// author removed from the channel, a moderator who is not in it. Nothing
+	// else is said of the post then, not even whether it is a root post.
+	if !p.API.HasPermissionToChannel(userID, root.ChannelId, model.PermissionReadChannel) {
+		http.Error(w, "post not found", http.StatusNotFound)
+		return
+	}
+
 	if !closable(root) {
 		http.Error(w, "not the root post of a thread", http.StatusBadRequest)
 		return
@@ -88,13 +98,7 @@ func (p *Plugin) serveSetClosed(w http.ResponseWriter, userID, rootID string, cl
 		return
 	}
 
-	moderator := p.isModerator(user)
-	allowed := canOpen(root, userID, moderator)
-	if closeThread {
-		allowed = canClose(root, userID, moderator)
-	}
-
-	if !allowed {
+	if !mayChange(root, userID, p.isModerator(user), closeThread) {
 		http.Error(w, "only the author or a moderator can do that", http.StatusForbidden)
 		return
 	}
