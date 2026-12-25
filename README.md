@@ -37,7 +37,7 @@
 | Reply to a closed thread | — | — | — |
 | Edit or delete existing replies | as usual | as usual | as usual |
 
-A thread closed by a moderator stays closed for its author: only a moderator opens it. A moderator acts on any thread of the server, whatever channel it is in.
+A thread closed by a moderator stays closed for its author: only a moderator opens it. A moderator acts on any thread in a channel they can read; system admins, who can read every channel, in any channel of the server. Nobody changes a thread in a channel they cannot read: an author removed from the channel, or a moderator who is not in it, gets the answer to a post that does not exist.
 
 ## Requirements
 
@@ -71,8 +71,9 @@ Hard-refresh the web client afterwards (**Ctrl+F5**).
 ## Configuration
 
 **System Console → Plugins → Close Thread → Moderators**: usernames or user IDs
-that may close and open any thread, separated by commas, semicolons, spaces or
-new lines. System admins are moderators whatever the list says.
+that may close and open any thread in a channel they can read, separated by
+commas, semicolons, spaces or new lines. System admins are moderators whatever
+the list says. A moderator who is to moderate a private channel is added to it.
 
 The list takes effect on the server as soon as it is saved. Clients ask for the
 status when the page loads — and again, whenever a post's menu is opened, until
@@ -101,7 +102,7 @@ Prerequisites: Node.js (version from `webapp/.nvmrc`, currently 24) and Go
 
 ```bash
 make check-style   # ESLint + TypeScript type check + go vet + gofmt
-make test          # Go unit tests + vitest
+make test          # Go unit tests + vitest + the tests of the pull request gate
 make check-spec    # the specifications validate, and the pull request gate passes
 make coverage      # vitest with v8 coverage report
 make dist          # build the plugin bundle (dist/*.tar.gz, four platforms)
@@ -138,8 +139,8 @@ What the plugin must do is written down in [`openspec/`](openspec/) in the
 scenarios, one specification per capability:
 
 | Capability | What it covers |
-| --- | --- |
-| `thread-lock` | The lock record in the root post, who closes and opens a thread, what a closed thread declines |
+| --- | --- | --- |
+| `thread-lock` | The lock record in the root post, who closes and opens a thread and in which channel, what a closed thread declines |
 | `moderators` | Who counts as a moderator |
 | `post-menu-actions` | The "Close thread" / "Open thread" items |
 | `closed-thread-mark` | The mark on a closed thread and the hidden Reply icon |
@@ -167,7 +168,9 @@ pull request otherwise. A pull request that changes no behavior is labeled
 ## Release process
 
 1. Make sure `plugin.json` `version` matches the release you are about to
-   tag, and the CHANGELOG entry is in place.
+   tag, and the CHANGELOG entry is in place. The release job refuses a tag
+   that differs from the version `plugin.json` declares, or that has no
+   `## [X.Y.Z]` entry in the CHANGELOG.
 2. `git tag vX.Y.Z && git push origin vX.Y.Z` — tags are created only on
    explicit request, never automatically.
 3. CI builds the bundle and creates a GitHub release with the tarball
@@ -193,6 +196,14 @@ pull request otherwise. A pull request that changes no behavior is labeled
 - **A refused choice is silent on screen.** When the server declines "Close
   thread" or "Open thread" — the right was revoked, the server failed — the
   thread stays as it was and the error is in the browser console only.
+- **The rich text editor was not exercised.** The reply box taken away from a
+  closed thread was tried with the plain text editor only. With the rich text
+  editor on, the server still declines a reply to a closed thread, but the
+  reply box may stay on screen and the explanation come on sending.
+- **A plugin that is not running protects nothing.** With the plugin disabled
+  the server accepts replies to a closed thread and the web app shows neither
+  the mark nor the menu; the lock record stays in the root post, and the thread
+  is closed again once the plugin is enabled.
 
 ## License
 

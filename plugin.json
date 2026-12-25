@@ -27,7 +27,7 @@
                 "key": "Moderators",
                 "display_name": "Moderators",
                 "type": "long_text",
-                "help_text": "Usernames or user IDs that can close and open any thread, whatever channel it is in. Separate them with commas, semicolons, spaces or new lines.",
+                "help_text": "Usernames or user IDs that can close and open any thread in a channel they can read. Separate them with commas, semicolons, spaces or new lines.",
                 "default": ""
             }
         ]
