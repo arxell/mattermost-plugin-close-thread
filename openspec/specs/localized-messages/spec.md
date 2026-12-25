@@ -23,7 +23,7 @@ the user, and a locale the plugin has no words for SHALL fall back to English.
 #### Scenario: A Russian-speaking user
 
 - **WHEN** the web app of a user whose locale is Russian shows them
-- **THEN** they read "🔒 Закрыть обсуждение", "🔓 Открыть обсуждение" и
+- **THEN** they read "🔒 Закрыть обсуждение", "🔓 Открыть обсуждение" and
   "Обсуждение в этом треде закрыто: новые ответы не принимаются."
 
 #### Scenario: A locale the plugin has no words for
