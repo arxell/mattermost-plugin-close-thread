@@ -1,0 +1,16 @@
+Close Thread — a Mattermost plugin
+Copyright 2026 Close Thread contributors
+
+This product is a derivative work of an open-source Mattermost plugin:
+
+arxell/mattermost-plugin-best-reply ("Best Reply")
+https://github.com/arxell/mattermost-plugin-best-reply
+Copyright 2026 Best Reply contributors. Licensed under the MIT License.
+Used as the base of this project: the Makefile, the webapp build, lint and
+test setup (webpack, Babel, TypeScript, ESLint with plugin:@mattermost/react,
+vitest), webapp/scripts/sync-manifest.mjs, the ErrorBoundary component, and
+the layout of the documentation (README, AGENTS.md, CHANGELOG, docs/api.md,
+NOTICE). Changed: plugin ID and naming, manifest, settings schema; the Go
+server part and all plugin code are new.
+
+The combined work is distributed under the MIT License (see LICENSE).

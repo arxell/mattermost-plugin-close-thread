@@ -1,0 +1,78 @@
+PLUGIN_ID := close-thread
+PLUGIN_VERSION ?= $(shell cd webapp && node scripts/sync-manifest.mjs --print)
+BUNDLE_NAME := $(PLUGIN_ID)-$(PLUGIN_VERSION).tar.gz
+
+GO ?= $(shell command -v go 2> /dev/null)
+
+# Server binaries to ship, one per platform listed in plugin.json
+# (server.executables). Override for a quick local build:
+#   make dist PLATFORMS=linux-amd64
+PLATFORMS ?= linux-amd64 linux-arm64 darwin-amd64 darwin-arm64
+
+MM_SERVICESETTINGS_SITEURL ?= http://localhost:8065
+
+SERVER_DIST := server/dist
+SERVER_SOURCES := $(wildcard server/*.go) go.mod go.sum
+SERVER_BINARIES := $(addprefix $(SERVER_DIST)/plugin-,$(PLATFORMS))
+
+.PHONY: all apply webapp server bundle dist clean check check-style test coverage watch deploy
+
+all: dist
+
+apply:
+	cd webapp && node scripts/sync-manifest.mjs
+
+webapp/node_modules: webapp/package.json webapp/package-lock.json
+	cd webapp && npm ci
+
+webapp: apply webapp/node_modules
+	cd webapp && npm run build
+
+$(SERVER_DIST)/plugin-%: $(SERVER_SOURCES)
+	mkdir -p $(SERVER_DIST)
+	GOOS=$(firstword $(subst -, ,$*)) GOARCH=$(lastword $(subst -, ,$*)) CGO_ENABLED=0 \
+	$(GO) build -trimpath -o $@ ./server
+
+server: $(SERVER_BINARIES)
+
+bundle: webapp server
+	rm -rf dist/$(PLUGIN_ID)
+	mkdir -p dist/$(PLUGIN_ID)/webapp dist/$(PLUGIN_ID)/server/dist
+	cp plugin.json dist/$(PLUGIN_ID)/
+	cp -r assets dist/$(PLUGIN_ID)/
+	cp -r webapp/dist dist/$(PLUGIN_ID)/webapp/
+	# only the platforms just built, in the directory plugin.json names
+	cp $(SERVER_BINARIES) dist/$(PLUGIN_ID)/server/dist/
+	# ustar format: Mattermost's extractor rejects the pax archives macOS bsdtar writes by default
+	cd dist && COPYFILE_DISABLE=1 tar --format=ustar -czf $(BUNDLE_NAME) $(PLUGIN_ID)
+	@echo "Plugin bundle: dist/$(BUNDLE_NAME)"
+
+dist: bundle
+
+check: apply webapp/node_modules
+	cd webapp && npm run check-types
+
+check-style: apply webapp/node_modules
+	cd webapp && npm run lint && npm run check-types
+	cd server && $(GO) vet ./... && test -z "$$(gofmt -l .)"
+
+test: apply webapp/node_modules
+	$(GO) test ./server/...
+	cd webapp && npm run test
+
+coverage: apply webapp/node_modules
+	cd webapp && npm run coverage
+
+watch: apply webapp/node_modules
+	cd webapp && npm run build:watch
+
+deploy: dist
+	curl -sf -H "Authorization: Bearer $(MM_ADMIN_TOKEN)" \
+	-F plugin=@dist/$(BUNDLE_NAME) -F force=true \
+	$(MM_SERVICESETTINGS_SITEURL)/api/v4/plugins
+	curl -sf -X POST -H "Authorization: Bearer $(MM_ADMIN_TOKEN)" \
+	$(MM_SERVICESETTINGS_SITEURL)/api/v4/plugins/$(PLUGIN_ID)/enable
+	@echo "Deployed and enabled $(PLUGIN_ID) on $(MM_SERVICESETTINGS_SITEURL)"
+
+clean:
+	rm -rf dist $(SERVER_DIST) webapp/dist webapp/node_modules

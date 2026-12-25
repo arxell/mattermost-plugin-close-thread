@@ -1,0 +1,35 @@
+{
+    "id": "close-thread",
+    "name": "Close Thread",
+    "description": "Close the discussion in a thread. The author or a moderator closes it from the post menu; the server declines new replies from any client.",
+    "homepage_url": "https://github.com/arxell/mattermost-plugin-close-thread",
+    "support_url": "https://github.com/arxell/mattermost-plugin-close-thread/issues",
+    "release_notes_url": "https://github.com/arxell/mattermost-plugin-close-thread/releases",
+    "version": "0.1.0",
+    "icon_path": "assets/icon.svg",
+    "min_server_version": "9.0.0",
+    "server": {
+        "executables": {
+            "linux-amd64": "server/dist/plugin-linux-amd64",
+            "linux-arm64": "server/dist/plugin-linux-arm64",
+            "darwin-amd64": "server/dist/plugin-darwin-amd64",
+            "darwin-arm64": "server/dist/plugin-darwin-arm64"
+        }
+    },
+    "webapp": {
+        "bundle_path": "webapp/dist/main.js"
+    },
+    "settings_schema": {
+        "header": "A closed thread declines new replies on the server, whichever client they come from.",
+        "footer": "System admins can close and open any thread. Authors close their own threads; a moderator's closure can only be lifted by a moderator.",
+        "settings": [
+            {
+                "key": "Moderators",
+                "display_name": "Moderators",
+                "type": "long_text",
+                "help_text": "Usernames or user IDs that can close and open any thread. Separate them with commas or new lines.",
+                "default": ""
+            }
+        ]
+    }
+}
