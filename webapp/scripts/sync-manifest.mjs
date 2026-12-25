@@ -24,7 +24,11 @@ function computeVersion(manifestVersion) {
     } catch {
         // No tags yet (or shallow clone): fall back to a pseudo-version.
         try {
-            return `${manifestVersion}+${git('rev-parse --short HEAD')}`;
+            const head = git('rev-parse --short HEAD');
+
+            // A tree with uncommitted changes builds under the same commit:
+            // said in the version, as `describe --dirty` says it with a tag.
+            return git('status --porcelain') ? `${manifestVersion}+${head}.dirty` : `${manifestVersion}+${head}`;
         } catch {
             // Not a git repository, or no commits yet: the release version alone.
             return manifestVersion;

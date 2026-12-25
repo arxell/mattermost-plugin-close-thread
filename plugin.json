@@ -7,7 +7,7 @@
     "release_notes_url": "https://github.com/arxell/mattermost-plugin-close-thread/releases",
     "version": "0.1.0",
     "icon_path": "assets/icon.svg",
-    "min_server_version": "9.0.0",
+    "min_server_version": "11.11.4",
     "server": {
         "executables": {
             "linux-amd64": "server/dist/plugin-linux-amd64",
@@ -27,7 +27,7 @@
                 "key": "Moderators",
                 "display_name": "Moderators",
                 "type": "long_text",
-                "help_text": "Usernames or user IDs that can close and open any thread. Separate them with commas or new lines.",
+                "help_text": "Usernames or user IDs that can close and open any thread, whatever channel it is in. Separate them with commas, semicolons, spaces or new lines.",
                 "default": ""
             }
         ]

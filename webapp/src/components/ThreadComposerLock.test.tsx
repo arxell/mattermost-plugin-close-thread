@@ -4,7 +4,7 @@ import {createRoot, type Root} from 'react-dom/client';
 import {act} from 'react-dom/test-utils';
 import {Provider} from 'react-redux';
 import {createStore} from 'redux';
-import {afterEach, beforeAll, beforeEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import type {Post} from '@mattermost/types/posts';
 import type {GlobalState} from '@mattermost/types/store';
@@ -20,6 +20,10 @@ let root: Root;
 // the thread view, the textbox inside the form (docs/api.md).
 const REPLY_BOX = '<div class="post-create__container" data-testid="comment-create">' +
     '<form><div class="AdvancedTextEditor"><textarea id="reply_textbox"></textarea></div></form></div>';
+
+// The composer of the channel, where the web app sends what is typed when
+// nothing else has the focus.
+const CHANNEL_BOX = '<form id="create_post" data-testid="create-post"><div id="post-create"><textarea id="post_textbox"></textarea></div></form>';
 
 function makeThread(id: string, closed: boolean): Post {
     return {
@@ -54,10 +58,16 @@ function makeStore(thread: {id: string; isSidebarOpen: boolean}, posts: Post[], 
         store.dispatch({type: 'tick'});
     };
 
+    const replace = (post: Post) => {
+        state = {...base, entities: {...base.entities, posts: {posts: {...base.entities.posts.posts, [post.id]: post}}}} as unknown as GlobalState;
+        store.dispatch({type: 'tick'});
+    };
+
     return {
         store,
         open: (threadId: string) => select(threadId, true),
         shut: () => select('', false),
+        replace,
     };
 }
 
@@ -90,7 +100,8 @@ beforeEach(() => {
 
 afterEach(() => {
     act(() => root.unmount());
-    document.querySelectorAll('.post-create__container').forEach((element) => element.remove());
+    document.body.replaceChildren(container);
+    window.history.replaceState(null, '', '/');
 });
 
 describe('ThreadComposerLock', () => {
@@ -116,6 +127,120 @@ describe('ThreadComposerLock', () => {
 
         expect(replyForm()?.classList.contains(LOCKED_CLASS)).toBe(false);
         expect(notice()).toBeNull();
+    });
+
+    it('locks the thread the Threads page is at, which only the address names', async () => {
+        // Opened by a link, the page keeps nothing in the views (docs/api.md).
+        window.history.replaceState(null, '', '/local/threads/closed');
+        const {store} = makeStore({id: '', isSidebarOpen: false}, [makeThread('closed', true), makeThread('open', false)]);
+        await render(store);
+
+        expect(replyForm()?.classList.contains(LOCKED_CLASS)).toBe(true);
+        expect(notice()).not.toBeNull();
+
+        // Another thread picked in the page: the same reply box element, a
+        // new address, and the store changing as the page re-renders.
+        await act(async () => {
+            window.history.replaceState(null, '', '/local/threads/open');
+            store.dispatch({type: 'tick'});
+        });
+
+        expect(replyForm()?.classList.contains(LOCKED_CLASS)).toBe(false);
+        expect(notice()).toBeNull();
+    });
+
+    it('takes the focus the web app meant for the reply box, instead of the channel composer', async () => {
+        document.body.insertAdjacentHTML('beforeend', CHANNEL_BOX);
+        document.getElementById('post_textbox')?.focus();
+        const {store} = makeStore({id: 'closed', isSidebarOpen: true}, [makeThread('closed', true)]);
+        await render(store);
+
+        expect(document.activeElement).toBe(notice());
+    });
+
+    it('leaves the focus in a field the user is in', async () => {
+        document.body.insertAdjacentHTML('beforeend', CHANNEL_BOX + '<input id="elsewhere">');
+        document.getElementById('elsewhere')?.focus();
+        const {store} = makeStore({id: 'closed', isSidebarOpen: true}, [makeThread('closed', true)]);
+        await render(store);
+
+        expect(notice()).not.toBeNull();
+        expect(document.activeElement?.id).toBe('elsewhere');
+    });
+
+    it('takes the focus from the reply box when the thread is closed under it', async () => {
+        const {store, replace} = makeStore({id: 'open', isSidebarOpen: true}, [makeThread('open', false)]);
+        await render(store);
+        document.getElementById('reply_textbox')?.focus();
+
+        await act(async () => {
+            replace(makeThread('open', true));
+        });
+
+        expect(document.activeElement).toBe(notice());
+    });
+
+    it('keeps what is typed on the notice, and lets the navigating keys through', async () => {
+        const {store} = makeStore({id: 'closed', isSidebarOpen: true}, [makeThread('closed', true)]);
+        await render(store);
+        const reached = vi.fn();
+        document.addEventListener('keydown', reached);
+
+        const press = async (init: KeyboardEventInit) => {
+            const event = new KeyboardEvent('keydown', {bubbles: true, cancelable: true, ...init});
+            act(() => {
+                notice()?.dispatchEvent(event);
+            });
+            return event.defaultPrevented;
+        };
+
+        expect(await press({key: 'a'})).toBe(true);
+        expect(await press({key: 'Enter'})).toBe(true);
+        expect(await press({key: 'Backspace'})).toBe(true);
+        expect(reached).not.toHaveBeenCalled();
+
+        expect(await press({key: 'Tab'})).toBe(false);
+        expect(await press({key: 'ArrowDown'})).toBe(false);
+        expect(await press({key: 'Escape'})).toBe(false);
+        expect(await press({key: 'k', ctrlKey: true})).toBe(false);
+        expect(reached).toHaveBeenCalledTimes(4);
+
+        document.removeEventListener('keydown', reached);
+    });
+
+    it('hands the focus on to the reply box when the thread is opened', async () => {
+        const {store, open} = makeStore({id: 'closed', isSidebarOpen: true}, [makeThread('closed', true), makeThread('open', false)]);
+        await render(store);
+        expect(document.activeElement).toBe(notice());
+
+        await act(async () => {
+            open('open');
+        });
+
+        expect(document.activeElement).toBe(document.getElementById('reply_textbox'));
+    });
+
+    it('takes the focus from the thread view when the thread is closed from its menu', async () => {
+        document.querySelector('.post-create__container')?.remove();
+        document.body.insertAdjacentHTML('beforeend', `<div class="ThreadViewer"><button id="post-menu-button"></button>${REPLY_BOX}</div>`);
+        document.getElementById('post-menu-button')?.focus();
+        const {store, replace} = makeStore({id: 'open', isSidebarOpen: true}, [makeThread('open', false)]);
+        await render(store);
+
+        await act(async () => {
+            replace(makeThread('open', true));
+        });
+
+        expect(document.activeElement).toBe(notice());
+    });
+
+    it('takes the focus from wherever opening the thread left it', async () => {
+        document.body.insertAdjacentHTML('beforeend', '<button id="replies-link">1 reply</button>');
+        document.getElementById('replies-link')?.focus();
+        const {store} = makeStore({id: 'closed', isSidebarOpen: true}, [makeThread('closed', true)]);
+        await render(store);
+
+        expect(document.activeElement).toBe(notice());
     });
 
     it('finds the reply box that mounts after the thread is on screen', async () => {

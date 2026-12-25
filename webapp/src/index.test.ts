@@ -181,6 +181,20 @@ describe('menu items offered', () => {
         await vi.waitFor(() => expect(closeItem.filter?.('foreign')).toBe(true));
         expect(openItem.filter?.('own-closed')).toBe(true);
     });
+
+    it('offer a moderator their items once the server answers a later question', async () => {
+        // The question asked when the page loads is lost on the way.
+        fetchMock.mockRejectedValueOnce(new Error('offline'));
+        fetchMock.mockResolvedValue({ok: true, status: 200, json: async () => ({moderator: true})});
+        const [closeItem] = (await importPlugin()).items;
+
+        // The menu opens on another author's thread while nobody has answered:
+        // nothing is offered, and the question goes out again.
+        expect(closeItem.filter?.('foreign')).toBe(false);
+
+        await vi.waitFor(() => expect(closeItem.filter?.('foreign')).toBe(true));
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
 });
 
 describe('messageWillBePosted', () => {
