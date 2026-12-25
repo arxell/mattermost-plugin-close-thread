@@ -102,16 +102,46 @@ export function setThreadClosed(rootId: string, closed: boolean): Promise<Thread
 // so an author keeps working on their own threads either way.
 let moderator = false;
 
+// The question in flight, and whether the server has answered it.
+let status: Promise<void> | null = null;
+let answered = false;
+
+// The answer that found the prefix is still unread: a body is read once.
+let probeAnswer = true;
+
 export function isModerator(): boolean {
     return moderator;
 }
 
-export async function loadModeratorStatus(): Promise<void> {
-    const {prefix, me} = await findRoute();
+export function moderatorStatusKnown(): boolean {
+    return answered;
+}
 
-    if (!me.ok) {
-        throw new Error(`${prefix}${ME_ROUTE}: HTTP ${me.status}`);
+// Asks the server whether the user is a moderator. Asked again after a
+// question the server did not answer; the same question is not sent twice
+// while it is in flight.
+export function loadModeratorStatus(): Promise<void> {
+    if (!status) {
+        status = askModeratorStatus().catch((error: unknown) => {
+            // Not answered: asked again next time.
+            status = null;
+            throw error;
+        });
     }
 
-    moderator = ((await me.json()) as MeResponse).moderator === true;
+    return status;
+}
+
+async function askModeratorStatus(): Promise<void> {
+    const {prefix, me} = await findRoute();
+
+    const answer = probeAnswer ? me : await send(`${prefix}${ME_ROUTE}`);
+    probeAnswer = false;
+
+    if (!answer.ok) {
+        throw new Error(`${prefix}${ME_ROUTE}: HTTP ${answer.status}`);
+    }
+
+    moderator = ((await answer.json()) as MeResponse).moderator === true;
+    answered = true;
 }

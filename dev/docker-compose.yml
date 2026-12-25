@@ -1,0 +1,42 @@
+# A local Mattermost to try the plugin on and to run the end-to-end checks
+# against. One stack per version, each with data of its own:
+#
+#   MM_VERSION=11.11.4 MM_PORT=8066 docker compose -p mm-1114   -f dev/docker-compose.yml up -d
+#   MM_VERSION=12.2.1  MM_PORT=8065 docker compose -p mm-latest -f dev/docker-compose.yml up -d
+#   python3 dev/setup.py --base http://localhost:8066      # accounts, a team, a channel
+#
+#   docker compose -p mm-1114 -f dev/docker-compose.yml stop      # stopped, data kept
+#   docker compose -p mm-1114 -f dev/docker-compose.yml down -v   # removed, data too
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mmuser
+      POSTGRES_PASSWORD: mmpass
+      POSTGRES_DB: mattermost
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mmuser -d mattermost"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  app:
+    # The official images are amd64-only; on Apple Silicon they run under emulation.
+    # 11.11.4 unless MM_VERSION says otherwise: stop and down need no variable then.
+    image: mattermost/mattermost-enterprise-edition:${MM_VERSION:-11.11.4}
+    platform: linux/amd64
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${MM_PORT:-8065}:8065"
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: postgres://mmuser:mmpass@db:5432/mattermost?sslmode=disable
+      MM_PLUGINSETTINGS_ENABLEUPLOADS: "true"
+      MM_SERVICESETTINGS_SITEURL: http://localhost:${MM_PORT:-8065}
+
+volumes:
+  db-data:

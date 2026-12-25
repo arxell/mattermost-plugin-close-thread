@@ -108,15 +108,30 @@ describe('the thread on screen', () => {
     const onThreadsPage = (threadId: string | null) => (
         {views: {threads: {selectedThreadIdInTeam: {team: threadId, elsewhere: 'closed'}}}, entities: {teams: {currentTeamId: 'team'}}}
     );
+    const byAddress = '/local/threads/closed';
 
     it('is the post selected in the right-hand sidebar', () => {
         expect(getOpenThreadId(inSidebar('closed'))).toBe('closed');
         expect(getOpenThreadId(inSidebar('answer'))).toBe('answer');
     });
 
-    it('is the thread selected on the Threads page, for the current team', () => {
+    it('is the thread named in the address of the Threads page, or of the window of its own', () => {
+        expect(getOpenThreadId({}, byAddress)).toBe('closed');
+        expect(getOpenThreadId({}, 'http://localhost:8065/local/threads/closed?filter=unread')).toBe('closed');
+        expect(getOpenThreadId({}, '/_popout/thread/local/closed?returnTo=%2Flocal%2Fchannels%2Fdev')).toBe('closed');
+        expect(getOpenThreadId({}, '/local/threads')).toBe('');
+        expect(getOpenThreadId({}, '/local/channels/dev')).toBe('');
+        expect(getOpenThreadId({}, '/_popout/thread/local')).toBe('');
+    });
+
+    it('is the thread picked in the list of the Threads page, for the current team', () => {
         expect(getOpenThreadId(onThreadsPage('open'))).toBe('open');
         expect(getOpenThreadId(onThreadsPage(null))).toBe('');
+    });
+
+    it('is what the address says when the list remembers another thread, and what the sidebar says above both', () => {
+        expect(getOpenThreadId(onThreadsPage('open'), byAddress)).toBe('closed');
+        expect(getOpenThreadId(inSidebar('open'), byAddress)).toBe('open');
     });
 
     it('is none while the sidebar is shut, whatever it still remembers', () => {
@@ -124,21 +139,20 @@ describe('the thread on screen', () => {
     });
 
     describe('findOpenClosedThread', () => {
-        it('is the closed thread the sidebar is at, whether at its root or at a reply', () => {
-            expect(findOpenClosedThread(inSidebar('closed'), getPost)).toBe(closed);
-            expect(findOpenClosedThread(inSidebar('answer'), getPost)).toBe(closed);
+        it('is the closed thread the post belongs to, whether at its root or at a reply', () => {
+            expect(findOpenClosedThread(inSidebar('closed'), 'closed', getPost)).toBe(closed);
+            expect(findOpenClosedThread({}, 'answer', getPost)).toBe(closed);
         });
 
-        it('is nothing for an open thread, a missing post and an empty screen', () => {
-            expect(findOpenClosedThread(inSidebar('open'), getPost)).toBeUndefined();
-            expect(findOpenClosedThread(inSidebar('missing'), getPost)).toBeUndefined();
-            expect(findOpenClosedThread({}, getPost)).toBeUndefined();
+        it('is nothing for an open thread, a missing post and no post at all', () => {
+            expect(findOpenClosedThread(inSidebar('open'), 'open', getPost)).toBeUndefined();
+            expect(findOpenClosedThread(inSidebar('missing'), 'missing', getPost)).toBeUndefined();
+            expect(findOpenClosedThread(inSidebar('closed'), '', getPost)).toBeUndefined();
         });
 
         it('asks nothing of the webapp-internal shape', () => {
-            expect(findOpenClosedThread(undefined, getPost)).toBeUndefined();
-            expect(findOpenClosedThread({views: {}}, getPost)).toBeUndefined();
-            expect(findOpenClosedThread({views: {rhs: {}, threads: {}}, entities: {}}, getPost)).toBeUndefined();
+            expect(findOpenClosedThread(undefined, '', getPost)).toBeUndefined();
+            expect(findOpenClosedThread({views: {rhs: {}, threads: {}}, entities: {}}, '', getPost)).toBeUndefined();
         });
     });
 });

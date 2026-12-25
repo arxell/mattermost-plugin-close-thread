@@ -4,7 +4,7 @@ import type {Store} from 'redux';
 import type {Post} from '@mattermost/types/posts';
 import type {GlobalState} from '@mattermost/types/store';
 
-import {isModerator, loadModeratorStatus, setThreadClosed} from './api';
+import {isModerator, loadModeratorStatus, moderatorStatusKnown, setThreadClosed} from './api';
 import ErrorBoundary from './components/ErrorBoundary';
 import ThreadClosedBadge from './components/ThreadClosedBadge';
 import ThreadComposerLock from './components/ThreadComposerLock';
@@ -39,6 +39,14 @@ export default class Plugin {
 
         const permission = (postId: string) => {
             const state = store.getState();
+
+            // A question the server has not answered — it failed when the
+            // page loaded — is asked again, so that a moderator is not left
+            // without their items until the page is reloaded.
+            if (!moderatorStatusKnown()) {
+                loadModeratorStatus().catch(() => undefined);
+            }
+
             return getThreadPermissions(getPostFromState(state, postId), getCurrentUserId(state), isModerator());
         };
 

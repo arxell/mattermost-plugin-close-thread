@@ -1,0 +1,29 @@
+schema: spec-driven
+
+# Project context: only what an agent cannot infer by reading the code.
+context: |
+  Close Thread is a Mattermost plugin: a Go server part and a React web app part.
+  The server part declining new replies is the guarantee that a closed thread
+  stays closed. Everything in the web app (the menu items, the mark, the reply
+  box lock) is a convenience on top of it and may never be the only thing
+  between a reply and a closed thread.
+  The author of a thread cannot reply in it once it is closed. A closure made
+  by a moderator is lifted only by a moderator.
+  A plain edit of any post must keep working: a hook that returns no post makes
+  the server refuse every edit on the server.
+  Verified on Mattermost 11.11.4 (the production version) and 12.2.1. Anything
+  that relies on Mattermost internals gets an entry in docs/api.md saying how it
+  was verified.
+  Every change reaches main through a pull request, and a pull request that
+  changes the plugin's code is refused without an OpenSpec change
+  (CONTRIBUTING.md).
+  Write every artifact in English.
+
+rules:
+  proposal:
+    - Name the Mattermost versions the change is verified on, and how
+    - Say what is out of scope
+  design:
+    - Record the alternatives that were rejected, and why
+  tasks:
+    - End every change with checks against a real server, not only unit tests

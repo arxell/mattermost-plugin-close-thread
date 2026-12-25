@@ -15,7 +15,7 @@ SERVER_DIST := server/dist
 SERVER_SOURCES := $(wildcard server/*.go) go.mod go.sum
 SERVER_BINARIES := $(addprefix $(SERVER_DIST)/plugin-,$(PLATFORMS))
 
-.PHONY: all apply webapp server bundle dist clean check check-style test coverage watch deploy
+.PHONY: all apply webapp server bundle dist clean check check-style test check-spec coverage watch deploy
 
 all: dist
 
@@ -59,6 +59,14 @@ check-style: apply webapp/node_modules
 test: apply webapp/node_modules
 	$(GO) test ./server/...
 	cd webapp && npm run test
+	node --test scripts/
+
+# The gate of a pull request, as CI runs it: the specifications validate, and
+# a change to what the plugin does comes with an OpenSpec change. BASE_REF is
+# the branch the pull request is opened against; origin/main unless said.
+check-spec:
+	npx -y @fission-ai/openspec@latest validate --all --strict
+	BASE_REF=$${BASE_REF:-origin/main} node scripts/check-openspec.mjs
 
 coverage: apply webapp/node_modules
 	cd webapp && npm run coverage

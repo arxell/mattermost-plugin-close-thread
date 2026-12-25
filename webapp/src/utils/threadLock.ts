@@ -74,25 +74,37 @@ export type OpenThreadState = {
     entities?: {teams?: {currentTeamId?: string}};
 };
 
-// The post the thread is open at: in the right-hand sidebar, or on the Threads
-// page, where the selected thread is kept per team. Empty when none is.
-export function getOpenThreadId(state: OpenThreadState): string {
+// How the web app names an open thread in the address of the page: the
+// Threads page as /<team name>/threads/<post id>, the thread's own window
+// as /_popout/thread/<team name>/<post id>.
+const THREADS_PAGE = /\/threads\/([^/?#]+)/;
+const THREAD_WINDOW = /\/_popout\/thread\/[^/]+\/([^/?#]+)/;
+
+// The post the thread is open at, or an empty string when none is: in the
+// right-hand sidebar, which knows it; else by the address of the page, which
+// is all the Threads page has when it was opened by a link (a thread picked
+// in its list is remembered too, per team). `address` is the page's location.
+export function getOpenThreadId(state: OpenThreadState, address = ''): string {
     const rhs = state.views?.rhs;
     if (rhs?.isSidebarOpen && rhs.selectedPostId) {
         return rhs.selectedPostId;
     }
 
     const teamId = state.entities?.teams?.currentTeamId;
-    return (teamId && state.views?.threads?.selectedThreadIdInTeam?.[teamId]) || '';
+    const remembered = teamId && state.views?.threads?.selectedThreadIdInTeam?.[teamId];
+    return THREADS_PAGE.exec(address)?.[1] || THREAD_WINDOW.exec(address)?.[1] || remembered || '';
 }
 
-// The root post of the closed thread whose reply box is open, or undefined.
+// The root post of the closed thread `postId` belongs to, for a post the
+// thread is open at: its root or one of its replies. Undefined for a thread
+// still open and for an unknown post.
 export function findOpenClosedThread(
     state: OpenThreadState | undefined,
+    postId: string,
     getPost: (postId: string) => Post | undefined,
 ): Post | undefined {
-    const open = getPost(getOpenThreadId(state ?? {}));
-    const root = open?.root_id ? getPost(open.root_id) : open;
+    const post = postId ? getPost(postId) : undefined;
+    const root = post?.root_id ? getPost(post.root_id) : post;
 
     return isThreadClosed(root) ? root : undefined;
 }

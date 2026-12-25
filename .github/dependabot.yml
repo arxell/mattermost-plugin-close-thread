@@ -1,14 +1,26 @@
 version: 2
+# Every update is a pull request of its own. It carries `no-spec`: a
+# dependency bump changes no behavior that a specification describes, so the
+# OpenSpec gate lets it through (CONTRIBUTING.md).
 updates:
   - package-ecosystem: gomod
     directory: /
     schedule:
       interval: weekly
+    labels:
+      - dependencies
+      - no-spec
   - package-ecosystem: npm
     directory: /webapp
     schedule:
       interval: weekly
+    labels:
+      - dependencies
+      - no-spec
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    labels:
+      - dependencies
+      - no-spec

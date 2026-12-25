@@ -180,6 +180,7 @@ describe('moderator status', () => {
     it('is false until the server has answered', async () => {
         const api = await importApi();
         expect(api.isModerator()).toBe(false);
+        expect(api.moderatorStatusKnown()).toBe(false);
     });
 
     it('follows the server', async () => {
@@ -192,6 +193,17 @@ describe('moderator status', () => {
 
         expect(callsTo('/me')[0][0]).toBe(`${CURRENT}/me`);
         expect(api.isModerator()).toBe(true);
+        expect(api.moderatorStatusKnown()).toBe(true);
+    });
+
+    it('is asked once while the answer stands', async () => {
+        meAnsweredWith(200);
+        const api = await importApi();
+
+        await api.loadModeratorStatus();
+        await api.loadModeratorStatus();
+
+        expect(callsTo('/me')).toHaveLength(1);
     });
 
     it('stays false when the server cannot be asked', async () => {
@@ -200,6 +212,7 @@ describe('moderator status', () => {
 
         await expect(api.loadModeratorStatus()).rejects.toThrow('offline');
         expect(api.isModerator()).toBe(false);
+        expect(api.moderatorStatusKnown()).toBe(false);
     });
 
     it('stays false when the server answers with an error', async () => {
@@ -208,5 +221,47 @@ describe('moderator status', () => {
 
         await expect(api.loadModeratorStatus()).rejects.toThrow('HTTP 500');
         expect(api.isModerator()).toBe(false);
+        expect(api.moderatorStatusKnown()).toBe(false);
+    });
+
+    it('is asked again after the server could not be reached', async () => {
+        fetchMock.mockRejectedValueOnce(new Error('offline'));
+        const api = await importApi();
+
+        await expect(api.loadModeratorStatus()).rejects.toThrow('offline');
+
+        fetchMock.mockResolvedValue(respond({moderator: true}));
+        await api.loadModeratorStatus();
+
+        expect(api.isModerator()).toBe(true);
+        expect(api.moderatorStatusKnown()).toBe(true);
+    });
+
+    it('is asked again, on the prefix it knows, after an error status', async () => {
+        fetchMock.mockResolvedValueOnce(respond({}, 500));
+        const api = await importApi();
+
+        await expect(api.loadModeratorStatus()).rejects.toThrow('HTTP 500');
+
+        fetchMock.mockResolvedValue(respond({moderator: true}));
+        await api.loadModeratorStatus();
+
+        expect(callsTo('/me').map(([url]) => url)).toEqual([`${CURRENT}/me`, `${CURRENT}/me`]);
+        expect(api.isModerator()).toBe(true);
+    });
+
+    it('sends one question however many ask while it is in flight', async () => {
+        let answer: (value: unknown) => void = () => undefined;
+        fetchMock.mockReturnValue(new Promise((resolve) => {
+            answer = resolve;
+        }));
+        const api = await importApi();
+
+        const first = api.loadModeratorStatus();
+        const second = api.loadModeratorStatus();
+        answer({ok: true, status: 200, json: async () => ({moderator: true})});
+
+        await expect(Promise.all([first, second])).resolves.toHaveLength(2);
+        expect(callsTo('/me')).toHaveLength(1);
     });
 });
