@@ -23,18 +23,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # the gate compares the branch with its base
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: webapp/.nvmrc
 
-      # The same two commands as `make check-spec`.
+      # The two commands of `make check-spec`; the first through the Makefile,
+      # which pins the version of the CLI.
       - name: The specifications validate
-        run: npx -y @fission-ai/openspec@latest validate --all --strict
+        run: make spec-validate
 
       - name: A change to what the plugin does comes with an OpenSpec change
         if: github.event_name == 'pull_request'

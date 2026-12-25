@@ -1,6 +1,6 @@
 module github.com/arxell/mattermost-plugin-close-thread
 
-go 1.26.7
+go 1.26.12
 
 require github.com/mattermost/mattermost/server/public v0.4.4
 

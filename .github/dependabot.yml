@@ -10,6 +10,10 @@ updates:
     labels:
       - dependencies
       - no-spec
+    ignore:
+      # The SDK the server part is built against: bumped by hand, for a
+      # reason, and tried on both supported servers (AGENTS.md).
+      - dependency-name: github.com/mattermost/mattermost/server/public
   - package-ecosystem: npm
     directory: /webapp
     schedule:
@@ -17,6 +21,16 @@ updates:
     labels:
       - dependencies
       - no-spec
+    ignore:
+      # The web app gets React and Redux from the Mattermost host at run
+      # time; a newer major would be tried by the tests only, and say
+      # nothing about production.
+      - dependency-name: react
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react-dom
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react-redux
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
