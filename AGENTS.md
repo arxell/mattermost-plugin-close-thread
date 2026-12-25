@@ -4,26 +4,60 @@ Guide for humans and AI agents working in this repository. Keep this file in
 English. When you change behavior that is documented here, update the file in
 the same commit.
 
+## Pull requests
+
+`main` takes changes through pull requests only: its branch protection rule
+declines a direct push, from an administrator too. Never commit to `main`.
+Work on a branch, open a pull request, and let a human merge it.
+
+- **A change to what the plugin does carries an OpenSpec change.** Code is
+  `server/*.go`, `webapp/src/**` and `plugin.json`; the pull request must
+  touch `openspec/changes/` or `openspec/specs/`, or the `openspec` check
+  refuses it. `make check-spec` runs that gate locally against `origin/main`
+  (`BASE_REF=origin/<branch>` when the branch is stacked on another).
+- **`no-spec`** labels a pull request that changes no behavior: a refactor, a
+  test, documentation, tooling, a dependency (Dependabot's pull requests carry
+  it), or a fix that brings the code in line with the specification. Do not
+  reach for the label to dodge the specification.
+- **Fill in the pull request template**: the name of the change, and what was
+  verified where. A reviewer reads it first.
+- **Archive the change in the same pull request** once its tasks are done and
+  the work was tried on a real server: `openspec archive <name> -y`.
+
+CONTRIBUTING.md has the whole flow, start to finish.
+
 ## Layout
 
 - `server/` — the Go server part: `plugin.go` (hooks), `thread_lock.go` (the
   lock record and who may change it), `http.go` (the plugin routes),
   `configuration.go` (the Moderators setting), and tests next to each.
-- `webapp/src/index.tsx` — plugin entry: registers the menu items, the badge and
-  the `messageWillBePosted` hook.
+- `webapp/src/index.tsx` — plugin entry: registers the menu items, the badge,
+  the reply box lock (a root component) and the `messageWillBePosted` hook.
 - `webapp/src/api.ts` — calls to the server part (route prefix, CSRF).
 - `webapp/src/utils/threadLock.ts` — pure helpers: is a post a closed thread
-  root, what is offered to whom.
-- `webapp/src/components/` — the badge on a closed thread, ErrorBoundary.
+  root, what is offered to whom, which thread is on screen.
+- `webapp/src/components/` — `ThreadClosedBadge` (the mark on a closed thread),
+  `ThreadComposerLock` (takes the reply box away and puts the reason in its
+  place), ErrorBoundary.
 - `webapp/src/i18n/` — English / Russian strings.
 - `docs/api.md` — verified semantics of the Mattermost internals we depend on.
   Read it before touching the hooks, the routes or the post DOM.
+- `openspec/` — what the plugin must do, as specifications in OpenSpec format:
+  one per capability under `specs/`, a change in progress under `changes/`,
+  finished ones under `changes/archive/` (see "Specification (OpenSpec)").
+- `scripts/check-openspec.mjs` — the gate of a pull request, with its tests.
+- `dev/` — a local Mattermost of either supported version (`docker-compose.yml`)
+  and the script that seeds it (`setup.py`).
+- `e2e/` — the two checks against a real server, and what they need (README).
+- `.github/` — `ci.yml` (style, tests, bundle), `openspec.yml` (the gate), the
+  pull request template, Dependabot.
 
 ## Dev loop
 
 ```bash
 make check-style   # ESLint + tsc + go vet + gofmt (depends on apply)
-make test          # Go tests + vitest (depends on apply)
+make test          # Go tests + vitest + the gate's tests (depends on apply)
+make check-spec    # the specifications validate + the pull request gate
 make coverage      # vitest with v8 coverage
 make dist          # webapp + server binaries + dist/close-thread-<version>.tar.gz
 make dist PLATFORMS=linux-amd64   # one platform, for a local server
@@ -32,8 +66,11 @@ make dist PLATFORMS=linux-amd64   # one platform, for a local server
 `make apply` regenerates `webapp/src/manifest.ts` from `plugin.json` and is a
 dependency of every target above. Only when invoking npm scripts directly inside
 `webapp/` run `node scripts/sync-manifest.mjs` first — tsc/vitest/webpack fail
-on the missing generated file otherwise. Outside a git checkout (and on an
-untagged one) the manifest version falls back to `plugin.json`.
+on the missing generated file otherwise. Outside a git checkout the manifest
+version falls back to `plugin.json`; in a checkout that has no tag yet it
+carries the short hash of HEAD as build metadata (`0.1.0+6ca7605`), with
+`.dirty` added while the tree has uncommitted changes; the bundle is named
+after it — take the newest `dist/*.tar.gz`, not a fixed name.
 
 `make watch` rebuilds the web app on change, and `make deploy` uploads and
 enables the bundle on `$MM_SERVICESETTINGS_SITEURL` (default
@@ -49,8 +86,64 @@ done, install the bundle on a local server and check through the REST API that:
 - an ordinary edit of any post still works — **every** edit, in any thread;
 - the plugin's own lock and unlock routes answer 200 and change the props;
 - a user who is not a moderator gets 403 on someone else's thread;
-- in the web app: the badge, the menu items, and a reply typed into a closed
-  thread (the composer shows the explanation, nothing is stored).
+- in the web app: the badge, the menu items, and a closed thread opened in the
+  sidebar, on the Threads page and in its own window — no reply box, the reason
+  in its place and holding the focus, and text typed with real key events
+  ending neither in the thread nor in the channel; an open thread untouched; a
+  reply sent again after the thread is opened.
+- after enabling: `GET /api/v4/plugins` lists the plugin among `active`, and
+  the server log has no `Unable to activate plugin` — enabling answers `OK`
+  whatever happened (gotcha 13).
+- in the browser console on 11.11.4, an exception from `mattermost-ai` about
+  no valid account for the username `ai` is not ours: the bundled plugin looks
+  its bot up when a page starts, and a local server has none.
+
+The checklist above is what `e2e/` runs for you: `e2e/api-check.py` through the
+REST API and `e2e/ui-check.mjs` in a headless Chrome with real key events.
+Start a server of each supported version from `dev/`, seed it, install the
+bundle, and run both on both before calling a change done:
+
+```bash
+MM_VERSION=11.11.4 MM_PORT=8066 docker compose -p mm-1114   -f dev/docker-compose.yml up -d
+MM_VERSION=12.2.1  MM_PORT=8065 docker compose -p mm-latest -f dev/docker-compose.yml up -d
+python3 dev/setup.py --base http://localhost:8066        # prints MM_CHANNEL and MM_DEMO
+e2e/install.sh http://localhost:8066 dist/<bundle>.tar.gz     # bash e2e/install.sh … when not executable
+MM_BASE=http://localhost:8066 MM_CHANNEL=<id> MM_DEMO=<id> python3 e2e/api-check.py
+MM_BASE=http://localhost:8066 MM_CHANNEL=<id> MM_DEMO=<id> node e2e/ui-check.mjs shots
+```
+
+The checks refuse a server that is not local: they post, delete and change the
+Moderators setting. What they cannot see is in the gotchas below.
+
+## Specification (OpenSpec)
+
+`openspec/specs/<capability>/spec.md` says what the plugin must do —
+requirements with `SHALL`/`MUST` and scenarios — and is the source of truth
+next to this file. `openspec/config.yaml` holds the context every change is
+written against; read it before starting one.
+
+A change to behavior starts as a change, not as an edit to a specification:
+
+```bash
+npx -y @fission-ai/openspec@latest list --specs          # what is specified
+npx -y @fission-ai/openspec@latest show <capability>     # read one
+npx -y @fission-ai/openspec@latest new change <name>     # proposal, design, tasks, spec delta
+npx -y @fission-ai/openspec@latest validate <name> --strict
+npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into specs/
+```
+
+- The npm package is `@fission-ai/openspec` (2.4.2 at the time of writing);
+  plain `openspec` on npm is an empty placeholder. There is no root
+  `package.json`, hence `npx`.
+- A new capability's delta needs a `## Purpose`; requirements use the whole
+  words `SHALL` or `MUST`; scenarios are `#### Scenario:` with `- **WHEN**` /
+  `- **THEN**`.
+- State behavior a user can observe, not the code that delivers it, and write
+  the artifacts in English like the rest of the repository.
+- Archive only after the tasks are checked off **and** the change has been
+  verified on a real server (see above): `tasks.md` is the record that it was.
+- Keep the README, the CHANGELOG and this file in step with the specification:
+  a behavior documented in one place and not the other is a bug.
 
 ## Publishing
 
@@ -76,7 +169,8 @@ done, install the bundle on a local server and check through the REST API that:
    other way round: `nil` passes, and returning the post passes too, so both
    hooks return the post they were given.
 2. **Plugin routes live at `/plugins/<plugin id>/…`, not under `/api/v4`.** On
-   12.2.1 the old `/api/v4/plugins/<id>/…` prefix gets the router's 404. The
+   11.11.4 and 12.2.1 the old `/api/v4/plugins/<id>/…` prefix gets the
+   router's 404. The
    web app finds the prefix with `GET /me` on its first call (the plugin answers
    `/me` in every case, so a 404 can only be the router's) and remembers it.
 3. **A POST from the web app needs the CSRF token.** With a session cookie, a
@@ -99,7 +193,9 @@ done, install the bundle on a local server and check through the REST API that:
    (`copyWithProps`) before changing props of a post that came from the store.
 9. **Plugin menu items are not in the "⋯" menu.** The web app renders
    `registerPostDropdownMenuAction` items under the hover-only "Message actions"
-   button of a post (id `…_actions_button_<post id>`), below the emoji bar.
+   button of a post (id `…_actions_button_<post id>` on 12.2.1,
+   `…_button_<post id>` on 11.11.4), below the emoji bar; on 11.11.4 they
+   arrive a moment after the web app's own items.
 10. **Never pass JSX elements to the plugin registry** — component types only,
     or React error #130 unmounts the whole Mattermost app. Guarded by
     `index.test.ts`.
@@ -108,6 +204,34 @@ done, install the bundle on a local server and check through the REST API that:
     Do not "simplify" that line.
 12. **The settings schema key for help text is `help_text`.** A `help` key is
     ignored without an error and the field shows no help.
+13. **The server binary must sit in `server/dist/`.** `plugin.json` names
+    `server/dist/<binary>` and the server looks nowhere else. A bundle with the
+    binary elsewhere is uploaded (201) and enabling answers `OK`; the plugin
+    just never runs, its routes answer 404 and the only trace is
+    `Unable to activate plugin … no such file or directory` in the server log.
+    The Makefile packs the platforms it built into that directory — and only
+    those, whatever else lies in `server/dist`.
+14. **A hidden reply box invites typing into the channel.** When no editable
+    has the focus, the web app sends the first key typed to the channel's
+    composer. Hiding the reply box of a closed thread alone turned "I cannot
+    answer" into "I posted in the channel by accident". The reason rendered in
+    its place takes the focus the reply box would have had and holds the typing
+    keys (`holdTyping`); Tab, Escape, the arrows and the browser's combinations
+    pass, and the focus goes back to the reply box when the thread is opened.
+15. **The Threads page names its thread in the address, not in the store.**
+    Opened by a link, it leaves `views.threads.selectedThreadIdInTeam` empty
+    and the store has no `router` slice: read `location.pathname`
+    (`/<team>/threads/<post id>`, and `/_popout/thread/<team>/<post id>` for
+    the thread's own window). The address is re-read on every DOM and store
+    change in `ThreadComposerLock`, because the reply box element survives a
+    switch to another thread.
+16. **A test thread that follows its own author's post has no badge — and that
+    is not a bug.** Consecutive posts of one author are drawn compact, without
+    the header the badge lives in. In a browser test, put a post of another
+    author before the thread under test.
+17. **`GET /api/v4/posts/<id>/thread` returns `posts` as an array on 12.2.1
+    and as a map on 11.11.4.** Count replies in a way that works for both, or a
+    check passes vacuously comparing `undefined` with `undefined`.
 
 ## User decisions that must not be violated
 
@@ -121,6 +245,12 @@ done, install the bundle on a local server and check through the REST API that:
   `thread_locked_by`, `thread_locked_at`), not in the plugin's KV store.
 - An ordinary edit of the root post cannot remove the lock.
 - Closing stops new replies only: existing replies stay editable.
+- In the web app a closed thread has **no reply box**: the reason stands in its
+  place and nothing can be typed into the thread — and nothing typed may end
+  up in the channel.
+- The server's decline is the guarantee; the reply box lock and the
+  `messageWillBePosted` hook are conveniences on top of it, and must never be
+  the only thing standing between a reply and a closed thread.
 
 ## Code conventions
 
@@ -128,7 +258,13 @@ done, install the bundle on a local server and check through the REST API that:
   index.d.ts` (trimmed to the methods this plugin uses) — import the type
   from there, do not redeclare it in `index.tsx`.
 - Redux state reads use `GlobalState` from `@mattermost/types`; no umbrella
-  casts beyond the test stores.
+  casts beyond the test stores. The web app's own slices the plugin peeks at
+  (`views.rhs`, `views.threads`) are typed narrowly, every field optional, in
+  `threadLock.ts` (`OpenThreadState`) so that a changed shape changes nothing.
+- DOM that belongs to the web app — the class of the reply form — is touched
+  from one place only, the `look()` of `ThreadComposerLock`, which is
+  idempotent and re-run on every DOM and store change. React does not know
+  about such a class and can write over it; never rely on it being there.
 - Magic values (route prefixes, header names, prop names) are named constants
   in `webapp/src/constants.ts` with a one-line "why".
 - Strings shown to a user exist in English and Russian alike; a test checks
@@ -150,8 +286,13 @@ done, install the bundle on a local server and check through the REST API that:
   (run via `make apply`) from `plugin.json` + `git describe --tags --dirty`.
   It is gitignored — do not edit or commit it. `plugin.json.version` stays the
   release-declared version and must match the `v*` tag at release time.
+- The vitest configuration is `vitest.config.mts`: the package is CommonJS, and
+  Vite's native config loader warns about ESM syntax in a `.ts` config and
+  plans to refuse it. Keep the `.mts` name.
 - The server binary is built with `-trimpath` and `CGO_ENABLED=0`, one per
   platform listed in `plugin.json` (`server.executables`).
+- Verified on Mattermost 11.11.4 and 12.2.1. When that changes, re-verify
+  `docs/api.md` against the new version before touching code.
 
 ## Credits
 

@@ -2,8 +2,8 @@
 
 ## Why
 
-The web app asked the server once, when the page loaded, whether the user is a
-moderator. A question lost on the way — the page loaded over a flaky
+The web app asked the server once, when the page loaded, whether the user is
+a moderator. A question lost on the way — the page loaded over a flaky
 connection, or the server answered with an error — left a moderator without
 "Close thread" on other authors' posts until the page was reloaded, and
 nothing on screen said why.

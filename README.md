@@ -13,7 +13,8 @@
 
 - **Close from the post menu** — hover a post, open its "Message actions" menu and pick **🔒 Close thread**. The thread then carries a **🔒 Discussion closed** mark in the post header and loses its Reply icon.
 - **Enforced by the server** — a reply to a closed thread is declined with an explanation, whether it comes from the web app, the mobile app, a bot or a raw REST call. The author is no exception.
-- **Open again** — **🔓 Open thread**. The author reopens the thread they closed; a moderator's closure is lifted only by a moderator.
+- **Nothing to type into** — in the web app a closed thread opens without its reply box. The reason stands in its place — in the sidebar, on the Threads page and in the thread's own window — and holds the keyboard focus, so no keystroke can stray into the channel's composer.
+- **Open again** — **🔓 Open thread**. The author reopens the thread they closed; a moderator's closure is lifted only by a moderator. The reply box is back at once.
 - **Moderators** — listed in the plugin settings by username or user ID; system admins are always moderators.
 - **Survives editing** — editing the root post cannot drop the mark: the server declines such an edit.
 - **Localized** — English / русский, following the user's Mattermost language.
@@ -36,13 +37,15 @@
 | Reply to a closed thread | — | — | — |
 | Edit or delete existing replies | as usual | as usual | as usual |
 
-A thread closed by a moderator stays closed for its author: only a moderator opens it.
+A thread closed by a moderator stays closed for its author: only a moderator opens it. A moderator acts on any thread of the server, whatever channel it is in.
 
 ## Requirements
 
-- Mattermost **9.0+** (declared in `plugin.json`). Verified on **12.2.1**; the
-  hooks behave the same in the 11.11.4 sources, and both route prefixes that
-  Mattermost has used for plugins are supported (see docs/api.md).
+- Mattermost **11.11.4** or newer — `min_server_version` in `plugin.json` names the
+  oldest version the plugin was verified on. Verified with one bundle on
+  **11.11.4** and **12.2.1**: the hooks, the plugin routes, the settings and the
+  web app. Both route prefixes Mattermost has used for plugins are supported
+  (see docs/api.md).
 - The web app part needs a browser with CSS `:has()` (Chrome 105+, Firefox 121+,
   Safari 15.4+) to hide the Reply icon of a closed thread. Older browsers keep the
   icon; the reply is still declined on sending.
@@ -68,12 +71,13 @@ Hard-refresh the web client afterwards (**Ctrl+F5**).
 ## Configuration
 
 **System Console → Plugins → Close Thread → Moderators**: usernames or user IDs
-that may close and open any thread, separated by commas or new lines. System
-admins are moderators whatever the list says.
+that may close and open any thread, separated by commas, semicolons, spaces or
+new lines. System admins are moderators whatever the list says.
 
 The list takes effect on the server as soon as it is saved. Clients ask for the
-status when the page loads, so a user who was just added to the list needs to
-reload the web app.
+status when the page loads — and again, whenever a post's menu is opened, until
+the server answers — so a user who was just added to the list needs to reload
+the web app.
 
 ## How it works
 
@@ -83,8 +87,10 @@ reload the web app.
 - The **server** part declines every reply to a closed root post and every edit of
   the root post that would drop or change the record. Opening the thread is the
   plugin's own route, which checks who is asking.
-- The **web app** part adds the menu items and the mark, and declines a reply
-  before it leaves the client, with the same words the server uses.
+- The **web app** part adds the menu items and the mark, hides the Reply icon,
+  takes the reply box away from a closed thread while the thread is on screen,
+  and declines a reply before it leaves the client — for a client that has not
+  got the lock yet — with the same words the server uses.
 
 Details and the Mattermost internals this relies on: [docs/api.md](docs/api.md).
 
@@ -96,10 +102,17 @@ Prerequisites: Node.js (version from `webapp/.nvmrc`, currently 24) and Go
 ```bash
 make check-style   # ESLint + TypeScript type check + go vet + gofmt
 make test          # Go unit tests + vitest
+make check-spec    # the specifications validate, and the pull request gate passes
 make coverage      # vitest with v8 coverage report
 make dist          # build the plugin bundle (dist/*.tar.gz, four platforms)
 make deploy        # upload + enable the bundle on $MM_SERVICESETTINGS_SITEURL
 ```
+
+Changes reach `main` through pull requests only, and a pull request that
+changes what the plugin does carries an OpenSpec change — a check in CI
+refuses it otherwise. [CONTRIBUTING.md](CONTRIBUTING.md) has the flow start
+to finish, [dev/](dev/) starts a local Mattermost of either supported version
+and [e2e/](e2e/) holds the checks to run against it.
 
 A bundle carries four server binaries and weighs about 55 MB; for a quick local
 build take the one platform you need:
@@ -118,6 +131,39 @@ once after a fresh checkout.
 Working agreements and the list of Mattermost gotchas that cost us bugs are in
 [AGENTS.md](AGENTS.md).
 
+### Specification (OpenSpec)
+
+What the plugin must do is written down in [`openspec/`](openspec/) in the
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) format — requirements with
+scenarios, one specification per capability:
+
+| Capability | What it covers |
+| --- | --- |
+| `thread-lock` | The lock record in the root post, who closes and opens a thread, what a closed thread declines |
+| `moderators` | Who counts as a moderator |
+| `post-menu-actions` | The "Close thread" / "Open thread" items |
+| `closed-thread-mark` | The mark on a closed thread and the hidden Reply icon |
+| `closed-thread-reply-box` | No reply box in a closed thread, the reason in its place, nothing typed reaching the channel |
+| `localized-messages` | English and Russian |
+
+A change to behavior starts as a *change* rather than an edit to a
+specification:
+
+```bash
+npx -y @fission-ai/openspec@latest show thread-lock                 # read a specification
+npx -y @fission-ai/openspec@latest new change <name>               # proposal, design, tasks, spec delta
+npx -y @fission-ai/openspec@latest validate <name> --strict
+npx -y @fission-ai/openspec@latest archive <name> -y               # folds the delta into openspec/specs/
+```
+
+Finished changes are kept in `openspec/changes/archive/` with the proposal and
+the design decisions that led to them.
+
+A pull request that changes the plugin's code has to touch `openspec/` too:
+`make check-spec` says so locally, and the `openspec` check in CI refuses the
+pull request otherwise. A pull request that changes no behavior is labeled
+`no-spec`.
+
 ## Release process
 
 1. Make sure `plugin.json` `version` matches the release you are about to
@@ -132,15 +178,21 @@ Working agreements and the list of Mattermost gotchas that cost us bugs are in
 
 - **Only new replies are declined.** Existing replies can still be edited and
   deleted in a closed thread.
-- **Other clients learn on sending.** The mark and the hidden Reply icon exist in
-  the web app only; in the mobile app a reply to a closed thread is typed as usual
-  and declined when sent, with the same explanation.
-- **The thread composer stays open** in the web app's thread sidebar; the
-  explanation appears under the composer on sending.
-
-  ![A reply declined in the thread sidebar](docs/images/reply-declined.png)
-- **Verified on 12.2.1 only.** The plugin declares Mattermost 9.0+ and is built
-  with the SDK of 11.11; other versions were not exercised.
+- **Other clients learn on sending.** The mark, the hidden Reply icon and the
+  missing reply box exist in the web app only; in the mobile app a reply to a
+  closed thread is typed as usual and declined when sent, with the same
+  explanation.
+- **Compacted posts carry no mark.** Mattermost shows consecutive posts of one
+  author as compact rows without a header, and plugins add nothing to those. A
+  closed thread in such a row keeps its Reply icon in the channel until a post
+  of another author separates them. The thread is closed all the same: opened,
+  it has no reply box, and a reply from any client is declined on sending.
+- **Other versions were not exercised.** The plugin was verified on 11.11.4
+  and 12.2.1 only, and declares 11.11.4 as its minimum: an older server refuses
+  it rather than running code nobody tried there.
+- **A refused choice is silent on screen.** When the server declines "Close
+  thread" or "Open thread" — the right was revoked, the server failed — the
+  thread stays as it was and the error is in the browser console only.
 
 ## License
 
