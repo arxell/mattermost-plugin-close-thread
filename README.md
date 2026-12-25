@@ -139,7 +139,7 @@ What the plugin must do is written down in [`openspec/`](openspec/) in the
 scenarios, one specification per capability:
 
 | Capability | What it covers |
-| --- | --- | --- |
+| --- | --- |
 | `thread-lock` | The lock record in the root post, who closes and opens a thread and in which channel, what a closed thread declines |
 | `moderators` | Who counts as a moderator |
 | `post-menu-actions` | The "Close thread" / "Open thread" items |
