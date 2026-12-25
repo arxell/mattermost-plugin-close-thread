@@ -108,9 +108,9 @@ function useLockedReplyForm(): Lock | null {
     return lock;
 }
 
-// A key typed on the notice goes nowhere: neither into a composer nor into the
-// web app's shortcuts. The keys that navigate (Tab, Escape, the arrows) and
-// the browser's own combinations pass.
+// A key typed on the notice goes nowhere: neither into a composer nor into
+// the web app's shortcuts. The keys that navigate (Tab, Escape, the arrows)
+// and the browser's own combinations pass.
 function holdTyping(event: React.KeyboardEvent) {
     const typing = event.key.length === 1 || event.key === 'Enter' || event.key === 'Backspace' || event.key === 'Delete' || event.key === 'Process';
     if (typing && !event.ctrlKey && !event.metaKey && !event.altKey) {

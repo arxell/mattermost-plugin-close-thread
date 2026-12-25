@@ -1,0 +1,44 @@
+name: openspec
+
+# The gate of a pull request: the specifications validate, and a change to
+# what the plugin does comes with an OpenSpec change. A pull request labeled
+# `no-spec` passes the second check (CONTRIBUTING.md). A label added or
+# removed runs the gate again, and nothing else.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  openspec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the gate compares the branch with its base
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: webapp/.nvmrc
+
+      # The same two commands as `make check-spec`.
+      - name: The specifications validate
+        run: npx -y @fission-ai/openspec@latest validate --all --strict
+
+      - name: A change to what the plugin does comes with an OpenSpec change
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: node scripts/check-openspec.mjs
