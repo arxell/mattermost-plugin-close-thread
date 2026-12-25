@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Added
 
 - Web app: a closed thread opens without its reply box. The reason — *This
@@ -22,9 +24,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `dev/` starts a local Mattermost of either supported version and seeds it;
   `e2e/` holds two checks to run against it, through the REST API and in a
   headless Chrome.
+- The release job refuses a tag that differs from the version `plugin.json`
+  declares, or that has no entry in this changelog.
 
 ### Changed
 
+- A thread is closed or opened only by someone who can read its channel. The
+  author removed from the channel, and a moderator who is not in it, get the
+  answer to a post that does not exist; system admins are not held back. A
+  moderator acts on any thread in a channel they can read.
+- Opening a thread that is open — like closing one that is closed — changes
+  nothing and answers 200 to the author and to a moderator.
 - Verified with one bundle on Mattermost 11.11.4 and 12.2.1: the hooks, the
   plugin routes, the settings and the web app, the reply box lock included.
 - README and `docs/api.md` describe the new behavior and the Mattermost
@@ -34,9 +44,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The plugin declares Mattermost 11.11.4 as its minimum version: the oldest
   it was verified on. An older server refuses it instead of running code
   nobody tried there.
+- The OpenSpec CLI is pinned (2.4.2): a new release of it cannot change what
+  CI accepts overnight. The GitHub Actions the workflows use move to
+  checkout v7, setup-node v7, setup-go v7, upload-artifact v7 and
+  download-artifact v8.
+- Dependabot leaves the Mattermost SDK and the majors of the libraries the
+  host provides alone.
 
 ### Fixed
 
+- The tests of the pull request gate failed on every CI run since they were
+  added: `node --test` understands a directory from Node 26 only, and CI runs
+  the Node that `webapp/.nvmrc` names. They run with a glob now.
+- CI builds with Go 1.26.12, golang.org/x/net v0.64.0 and
+  google.golang.org/grpc v1.83.2, on which `govulncheck` finds nothing
+  reachable in the plugin's binary.
 - `make dist PLATFORMS=<one platform>` packed the server binaries of platforms
   built earlier together with the requested one. Only the built platforms are
   packed now, in the directory `plugin.json` names (`server/dist`).
@@ -45,6 +67,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without "Close thread" on other authors' posts until the page was reloaded.
 - A build from a working tree with uncommitted changes is marked `.dirty` in
   its version when there is no tag yet.
+- The format check takes gofmt from the toolchain that vets, so a gofmt
+  missing from the PATH no longer passes it on an empty list. `make deploy`
+  says why an upload or the enabling failed.
 
 ## [0.1.0] - 2026-12-23
 
@@ -64,5 +89,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Go unit tests, vitest suite, `docs/api.md` with the verified Mattermost
   internals, CI (lint, types, tests, bundle) and releases on `v*` tags.
 
-[Unreleased]: https://github.com/arxell/mattermost-plugin-close-thread/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/arxell/mattermost-plugin-close-thread/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/arxell/mattermost-plugin-close-thread/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/arxell/mattermost-plugin-close-thread/releases/tag/v0.1.0
