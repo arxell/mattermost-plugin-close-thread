@@ -11,6 +11,8 @@
 
 </div>
 
+People often lose track and start several threads on the same subject in different channels. The problem can be solved in more than one way; this plugin offers one of them: close such threads, with no way to post into them, so that people discuss the problem in one place.
+
 ## Features
 
 - **Close from the post menu** — hover a post, open its "Message actions" menu and pick **🔒 Close thread**. The thread then carries a **🔒 Discussion closed** mark in the post header and loses its Reply icon.
@@ -20,10 +22,6 @@
 - **Moderators** — listed in the plugin settings by username or user ID; system admins are always moderators.
 - **Survives editing** — editing the root post cannot drop the mark: the server declines such an edit.
 - **Localized** — English / русский, following the user's Mattermost language.
-
-![A closed thread in the channel](docs/images/closed-thread.png)
-
-*The first thread is closed: marked in the header, without the Reply icon.*
 
 ![The post's actions menu with Close thread](docs/images/menu-close-thread.png)
 

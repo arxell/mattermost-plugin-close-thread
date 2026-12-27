@@ -25,8 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   table of capabilities names the specifications there are, and
   `e2e/README.md` counts the checks the two scripts make.
 - `e2e/screenshots.mjs` takes the screenshots of the README on a local server,
-  in a headless Chrome; the three images are of 0.2.0 on 11.11.4, and one more
-  shows a closed thread opened without its reply box.
+  in a headless Chrome; the two images are of 0.2.0 on 11.11.4: the menu of an
+  open thread, and a closed thread opened without its reply box.
 - Two coverage badges in the README — the web app's lines and the server
   part's statements — published by CI on every push to `main`. `make coverage`
   measures both parts now; `make coverage-badge` writes what the badges are

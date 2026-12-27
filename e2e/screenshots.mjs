@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Takes the screenshots of the README on a local Mattermost: a channel with a
 // few threads is created, one thread is closed, and the web app is captured in
-// a headless Chrome — the closed thread in the channel, the menu of an open
-// thread, and the closed thread opened in the sidebar, without its reply box.
+// a headless Chrome — the menu of an open thread, and the closed thread opened
+// in the sidebar, without its reply box.
 // The channel is removed afterwards, whether it ends well or not; the images
 // stay where they were put.
 //
@@ -21,7 +21,6 @@ import {
     closeAnnouncementBars,
     closeMenu,
     enable,
-    hover,
     loadChannel,
     openActionsMenu,
     openThreadInSidebar,
@@ -143,12 +142,7 @@ async function main() {
         await closeAnnouncementBars(cdp);
         await sleep(500);
 
-        console.log('\n--- the closed thread in the channel');
-        await hover(cdp, `#post_${closed.id}`);
-        await screenshot(cdp, OUT, 'closed-thread.png');
-        console.log('      closed-thread.png');
-
-        console.log('--- the menu of an open thread');
+        console.log('\n--- the menu of an open thread');
         const items = await openActionsMenu(cdp, open.id);
         if (!items.includes('🔒 Close thread')) {
             throw new Error(`the menu of the open thread offers ${JSON.stringify(items)}, not "🔒 Close thread"`);
