@@ -59,6 +59,50 @@ jobs:
           path: dist/*.tar.gz
           if-no-files-found: error
 
+  # The two coverage badges of the README — the web app's lines, the server
+  # part's statements. On a push to main both are measured, and the files the
+  # badges are made of are published on the `coverage-badge` branch, which is
+  # rewritten on every run (AGENTS.md, "Publishing").
+  coverage:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # sync-manifest.mjs derives the version from git tags
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: webapp/.nvmrc
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # `make coverage-badge` runs `make coverage` first: the Go tests with a
+      # profile, then vitest with the v8 provider. Both install what they need.
+      - name: Measure the coverage and build the badges
+        run: make coverage-badge
+
+      - name: Publish the badge branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin coverage-badge || true
+          git checkout -B coverage-badge
+          git add -f coverage-server.json coverage-webapp.json
+          git commit -m "Update coverage badges [skip ci]" || exit 0
+          # The badge commit is not part of main's history, so the branch
+          # is rewritten on every run.
+          git push --force-with-lease origin HEAD:coverage-badge
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [plugin-ci]

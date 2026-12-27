@@ -12,6 +12,12 @@ server/dist/
 webapp/dist/
 webapp/coverage/
 
+# Written by `make coverage`; read by scripts/coverage-badge.mjs
+server/coverage.out
+
+# The coverage badges CI publishes on the coverage-badge branch
+/coverage-*.json
+
 # Python's byte-code cache (dev/setup.py, e2e/api-check.py)
 __pycache__/
 

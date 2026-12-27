@@ -17,10 +17,11 @@ PLATFORMS ?= linux-amd64 linux-arm64 darwin-amd64 darwin-arm64
 MM_SERVICESETTINGS_SITEURL ?= http://localhost:8065
 
 SERVER_DIST := server/dist
+SERVER_COVERAGE := server/coverage.out
 SERVER_SOURCES := $(wildcard server/*.go) go.mod go.sum
 SERVER_BINARIES := $(addprefix $(SERVER_DIST)/plugin-,$(PLATFORMS))
 
-.PHONY: all apply webapp server bundle dist clean check check-style test spec-validate check-spec coverage watch deploy
+.PHONY: all apply webapp server bundle dist clean check check-style test spec-validate check-spec coverage coverage-badge watch deploy
 
 all: dist
 
@@ -79,8 +80,17 @@ spec-validate:
 check-spec: spec-validate
 	BASE_REF=$${BASE_REF:-origin/main} node scripts/check-openspec.mjs
 
+# Coverage of both parts: the statements of the server part — Go writes
+# $(SERVER_COVERAGE) — and the lines of the web app (vitest, v8).
 coverage: apply webapp/node_modules
+	$(GO) test -coverprofile=$(SERVER_COVERAGE) ./server/...
+	$(GO) tool cover -func=$(SERVER_COVERAGE) | tail -1
 	cd webapp && npm run coverage
+
+# What `make coverage` measured, as the two coverage badges of the README are
+# made of (scripts/coverage-badge.mjs). CI publishes them (AGENTS.md).
+coverage-badge: coverage
+	node scripts/coverage-badge.mjs
 
 watch: apply webapp/node_modules
 	cd webapp && npm run build:watch
@@ -96,3 +106,4 @@ deploy: dist
 
 clean:
 	rm -rf dist $(SERVER_DIST) webapp/dist webapp/node_modules
+	rm -f $(SERVER_COVERAGE)
