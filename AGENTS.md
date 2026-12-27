@@ -46,9 +46,12 @@ CONTRIBUTING.md has the whole flow, start to finish.
   one per capability under `specs/`, a change in progress under `changes/`,
   finished ones under `changes/archive/` (see "Specification (OpenSpec)").
 - `scripts/check-openspec.mjs` — the gate of a pull request, with its tests.
-- `dev/` — a local Mattermost of either supported version (`docker-compose.yml`)
-  and the script that seeds it (`setup.py`).
-- `e2e/` — the two checks against a real server, and what they need (README).
+- `dev/` — a local Mattermost 11.11.4 (`docker-compose.yml`), the version the
+  plugin supports, and the script that seeds it (`setup.py`).
+- `e2e/` — the two checks against a real server, the headless Chrome they
+  share (`browser.mjs`), the script that takes the screenshots of the README
+  (`screenshots.mjs`), and what they need (README). Take the screenshots again
+  when what the plugin shows changes.
 - `.github/` — `ci.yml` (style, tests, bundle), `openspec.yml` (the gate), the
   pull request template, Dependabot.
 
@@ -103,17 +106,20 @@ done, install the bundle on a local server and check through the REST API that:
 
 The checklist above is what `e2e/` runs for you: `e2e/api-check.py` through the
 REST API and `e2e/ui-check.mjs` in a headless Chrome with real key events.
-Start a server of each supported version from `dev/`, seed it, install the
-bundle, and run both on both before calling a change done:
+Start the server from `dev/` — Mattermost 11.11.4 at http://localhost:8065,
+which every script below takes as its default — seed it, install the bundle,
+and run both checks before calling a change done:
 
 ```bash
-MM_VERSION=11.11.4 MM_PORT=8066 docker compose -p mm-1114   -f dev/docker-compose.yml up -d
-MM_VERSION=12.2.1  MM_PORT=8065 docker compose -p mm-latest -f dev/docker-compose.yml up -d
-python3 dev/setup.py --base http://localhost:8066        # prints MM_CHANNEL and MM_DEMO
-e2e/install.sh http://localhost:8066 dist/<bundle>.tar.gz     # bash e2e/install.sh … when not executable
-MM_BASE=http://localhost:8066 MM_CHANNEL=<id> MM_DEMO=<id> python3 e2e/api-check.py
-MM_BASE=http://localhost:8066 MM_CHANNEL=<id> MM_DEMO=<id> node e2e/ui-check.mjs shots
+docker compose -p mm-1114 -f dev/docker-compose.yml up -d
+python3 dev/setup.py                                      # prints MM_CHANNEL and MM_DEMO
+e2e/install.sh http://localhost:8065 dist/<bundle>.tar.gz   # bash e2e/install.sh … when not executable
+MM_CHANNEL=<id> MM_DEMO=<id> python3 e2e/api-check.py
+MM_CHANNEL=<id> MM_DEMO=<id> node e2e/ui-check.mjs shots
 ```
+
+Another port: `MM_PORT` starts the server on it (`dev/docker-compose.yml`) and
+`MM_BASE` (or `--base`) points the scripts at it.
 
 The checks refuse a server that is not local: they post, delete and change the
 Moderators setting. What they cannot see is in the gotchas below.
@@ -163,21 +169,21 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
   tag via `sync-manifest.mjs`. The release job refuses a tag that differs
   from the version `plugin.json` declares, or that has no entry in the
   CHANGELOG.
-- One server binary serves Mattermost 11.x and 12.x: both run the plugin over
-  `hashicorp/go-plugin` v1.8.0. The module is built against the SDK 11.11 uses
-  (`server/public` v0.4.4); bump it only for a reason and re-test on both.
+- Mattermost 11.11 runs the plugin over `hashicorp/go-plugin` v1.8.0. The
+  module is built against the SDK 11.11 uses (`server/public` v0.4.4); bump it
+  only for a reason, and try the bundle on a real server again when you do.
 
 ## Critical gotchas (learned the hard way)
 
 1. **`MessageWillBeUpdated` must return the post.** The server takes a `nil`
    post for a rejection even when the reason is empty, and stops there — while
    this returned `nil, ""` the plugin refused **every edit of every post** on
-   the server (and its own `UpdatePost` that saves the lock). Same code in
-   11.11.4 and 12.2.1 (`app/guarded_hooks.go`). `MessageWillBePosted` is the
+   the server (and its own `UpdatePost` that saves the lock). Read at v11.11.4
+   (`app/guarded_hooks.go`). `MessageWillBePosted` is the
    other way round: `nil` passes, and returning the post passes too, so both
    hooks return the post they were given.
 2. **Plugin routes live at `/plugins/<plugin id>/…`, not under `/api/v4`.** On
-   11.11.4 and 12.2.1 the old `/api/v4/plugins/<id>/…` prefix gets the
+   11.11.4 the old `/api/v4/plugins/<id>/…` prefix gets the
    router's 404. The
    web app finds the prefix with `GET /me` on its first call (the plugin answers
    `/me` in every case, so a 404 can only be the router's) and remembers it.
@@ -201,9 +207,8 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
    (`copyWithProps`) before changing props of a post that came from the store.
 9. **Plugin menu items are not in the "⋯" menu.** The web app renders
    `registerPostDropdownMenuAction` items under the hover-only "Message actions"
-   button of a post (id `…_actions_button_<post id>` on 12.2.1,
-   `…_button_<post id>` on 11.11.4), below the emoji bar; on 11.11.4 they
-   arrive a moment after the web app's own items.
+   button of a post (id `…_button_<post id>` on 11.11.4), below the emoji bar;
+   they arrive a moment after the web app's own items.
 10. **Never pass JSX elements to the plugin registry** — component types only,
     or React error #130 unmounts the whole Mattermost app. Guarded by
     `index.test.ts`.
@@ -237,9 +242,10 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
     is not a bug.** Consecutive posts of one author are drawn compact, without
     the header the badge lives in. In a browser test, put a post of another
     author before the thread under test.
-17. **`GET /api/v4/posts/<id>/thread` returns `posts` as an array on 12.2.1
-    and as a map on 11.11.4.** Count replies in a way that works for both, or a
-    check passes vacuously comparing `undefined` with `undefined`.
+17. **`GET /api/v4/posts/<id>/thread` returns `posts` as a map on 11.11.4,
+    not as an array.** `posts.length` is `undefined` there: count with
+    `Object.keys(posts).length`, or a check passes vacuously comparing
+    `undefined` with `undefined`.
 18. **CI runs the Node that `webapp/.nvmrc` names, not the one on the
     developer's machine.** A directory given to `node --test` is understood from
     Node 26 only: `node --test scripts/` passed on a developer's Node 26 and
@@ -255,10 +261,12 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
     it, the author removed from a private channel — and a listed moderator, in
     any private channel of the server — closed threads they cannot see. The
     answer is true for a member of the channel and for a system admin in every
-    channel, and for nobody else (tried on both versions, `e2e/api-check.py`).
+    channel, and for nobody else (tried on 11.11.4, `e2e/api-check.py`).
 
 ## User decisions that must not be violated
 
+- The plugin supports Mattermost **11.11.x** and was verified on 11.11.4; no
+  other version is claimed, checked or documented (decided 2026-12-27).
 - The author **cannot** reply in their own closed thread: the server declines
   everyone's reply.
 - Moderators can close **other people's** threads. A moderator is a system
@@ -329,8 +337,10 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
   Mattermost publishes a plugin built for `typescript-eslint` 8.
 - The server binary is built with `-trimpath` and `CGO_ENABLED=0`, one per
   platform listed in `plugin.json` (`server.executables`).
-- Verified on Mattermost 11.11.4 and 12.2.1. When that changes, re-verify
-  `docs/api.md` against the new version before touching code.
+- Verified on Mattermost 11.11.4, the only version the plugin supports.
+  Supporting another one is a change of its own: re-verify `docs/api.md`
+  against it and run both checks of `e2e/` on it before a word about it
+  appears anywhere.
 
 ## Credits
 

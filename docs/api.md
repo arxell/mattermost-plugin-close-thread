@@ -3,19 +3,20 @@
 This file is the source of truth for the Mattermost behaviors Close Thread
 depends on, documented and undocumented alike. Each entry says how it was
 verified: **read** in the sources at a tag, or **tried** against a running
-server (Mattermost 11.11.4 and 12.2.1, Enterprise Edition in Docker; web app
-in a headless Chrome). **Re-verify this file when bumping the target server
-version** — the undocumented parts can change without notice.
+server (Mattermost 11.11.4, Enterprise Edition in Docker; web app in a headless
+Chrome). 11.11.4 is the only version the plugin supports. **Re-verify this file
+before supporting another version** — the undocumented parts can change without
+notice.
 
 ## Plugin routes
 
-**Tried on 11.11.4 and 12.2.1; read at both tags.**
+**Tried on 11.11.4; read at v11.11.4.**
 
 - The server mounts a plugin's `ServeHTTP` at `/plugins/<plugin id>/…`. The
   handler gets the path without that prefix (`/me`,
   `/threads/<id>/lock`).
 - `/api/v4/plugins/<plugin id>/…` — the prefix of older servers and of most
-  plugin code copied around — gets the API router's 404 on both
+  plugin code copied around — gets the API router's 404
   (`api.context.404.app_error`, JSON). At v11.11.4, `api4/plugin.go`
   (`InitPlugin`) registers no catch-all under `/api/v4/plugins` either. The
   web app therefore tries `/plugins/<id>` first and falls back to the
@@ -31,14 +32,13 @@ version** — the undocumented parts can change without notice.
   and never activates.
 - The web app asks `GET /me` once when the page loads and again, each time the
   menu of a post is opened, until the server has answered; one question is in
-  flight at a time (`webapp/src/api.ts`). When the menu is drawn in relation to
-  that answer differs: 11.11.4 draws the menu that triggered the question
-  before the answer arrives, 12.2.1 after it. Tried on both with the first
-  request blocked by the browser.
+  flight at a time (`webapp/src/api.ts`). 11.11.4 draws the menu that triggered
+  the question before the answer arrives. Tried with the first request blocked
+  by the browser.
 
 ### Who is asking (`server/channels/app/plugin_requests.go`)
 
-**Read at v12.2.1; tried on 11.11.4 and 12.2.1.**
+**Tried on 11.11.4; read in the server sources.**
 
 - Without a token the request goes to the plugin unchanged — no "session
   required" stands on the way. The plugin must refuse by itself; this one
@@ -61,7 +61,7 @@ version** — the undocumented parts can change without notice.
 
 ### The plugin API is trusted
 
-**Tried on 11.11.4 and 12.2.1 (`e2e/api-check.py`).**
+**Tried on 11.11.4 (`e2e/api-check.py`).**
 
 - `API.GetPost` answers for any post of the server. It asks nothing of the
   rights of the user on whose behalf the plugin calls: a plugin is trusted
@@ -74,7 +74,7 @@ version** — the undocumented parts can change without notice.
 
 ## Server hooks
 
-**Read at v12.2.1 and v11.11.4 (`server/channels/app/guarded_hooks.go`); tried on both.**
+**Read at v11.11.4 (`server/channels/app/guarded_hooks.go`); tried on a server.**
 
 | Hook | To pass the post along | To reject |
 |---|---|---|
@@ -95,7 +95,7 @@ version** — the undocumented parts can change without notice.
 
 ## Post editing
 
-**Tried on 11.11.4 and 12.2.1.**
+**Tried on 11.11.4.**
 
 - `PUT /api/v4/posts/{id}/patch` with a `props` field replaces **all** props of
   the post; without `props` the props stay. Both forms run
@@ -110,7 +110,7 @@ version** — the undocumented parts can change without notice.
 
 ## Plugin settings
 
-**Tried on 11.11.4 and 12.2.1.**
+**Tried on 11.11.4.**
 
 - Settings from the `settings_schema` are stored in
   `PluginSettings.Plugins.<plugin id>.<Key>` of the config; a change saved
@@ -122,11 +122,11 @@ version** — the undocumented parts can change without notice.
 
 ## Web app plugin registry
 
-**Tried on the web app of 11.11.4 and 12.2.1 in a browser; registry sources read at both tags.**
+**Tried on the web app of 11.11.4 in a browser; registry sources read at v11.11.4.**
 
 | Registry call | What happens |
 |---|---|
-| `registerPostDropdownMenuAction(text, action, filter)` | The item appears under the post's **"Message actions"** button, not in the "⋯" menu. That button exists only while the post is hovered; its `id` ends in `_actions_button_<post id>` on 12.2.1, and in `_button_<post id>` on 11.11.4 (which has the other one too). On 11.11.4 the plugin's items come in a moment after the web app's own. `filter(postId)` is consulted every time the menu opens. `text` is fixed at registration. |
+| `registerPostDropdownMenuAction(text, action, filter)` | The item appears under the post's **"Message actions"** button, not in the "⋯" menu. That button exists only while the post is hovered; its `id` ends in `_button_<post id>` on 11.11.4. The plugin's items come in a moment after the web app's own. `filter(postId)` is consulted every time the menu opens. `text` is fixed at registration. |
 | `registerPostHeaderComponent(Component)` | Renders inside the post header next to the author's name, in the channel and in the thread sidebar alike. Props: `{post, theme, webSocketClient}`. Must be a component type, never an element. **Not rendered for compacted posts** — see below. |
 | `registerRootComponent(Component)` | Renders at the root of the channel view, in every view of a thread too: the sidebar, the Threads page, the thread's own window. No props. Must be a component type. |
 | `registerMessageWillBePostedHook(hook)` | Returning `{error: {message}}` keeps the draft in the composer and shows the message in the composer's error line (`.has-error`); the post is not sent. |
@@ -148,7 +148,7 @@ version** — the undocumented parts can change without notice.
 
 ## The reply box of a thread
 
-**Read at v11.11.4 and v12.2.1 (identical in both); tried on both.**
+**Read at v11.11.4; tried on a server.**
 
 - The reply box is `textarea#reply_textbox` inside a `<form>` inside
   `div.post-create__container[data-testid=comment-create]`, in every view of a
@@ -178,12 +178,12 @@ version** — the undocumented parts can change without notice.
   channel: the reason the plugin renders in its place takes the focus and holds
   the typing keys (letters, Space, Enter, Backspace, Delete) while letting Tab,
   Escape, the arrows and the browser's combinations through.
-- `GET /api/v4/posts/<id>/thread` returns `posts` as an array on 12.2.1 and as
-  a map on 11.11.4.
+- `GET /api/v4/posts/<id>/thread` returns `posts` as a map keyed by post ID
+  on 11.11.4, not as an array.
 
 ## Odds and ends for browser tests
 
-**Tried on 11.11.4 and 12.2.1.**
+**Tried on 11.11.4.**
 
 - The web app's routes take names, not ids:
   `/<team name>/channels/<channel name>`, `/<team name>/pl/<post id>`,

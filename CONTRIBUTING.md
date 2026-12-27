@@ -40,8 +40,8 @@ make dist          # dist/close-thread-<version>.tar.gz
 3. **Build it**, ticking the tasks off as they are done.
 
 4. **Check it.** `make check-style`, `make test`, `make check-spec` — and a
-   real server, 11.11.4 and 12.2.1: [dev/](dev/) starts one, [e2e/](e2e/)
-   holds the two checks.
+   real Mattermost 11.11.4: [dev/](dev/) starts one, [e2e/](e2e/) holds the
+   two checks.
 
 5. **Archive the change** once its tasks are done and it was tried on a
    server: `npx -y @fission-ai/openspec@latest archive <name> -y` folds the
@@ -79,32 +79,32 @@ What the gate looks at ([scripts/check-openspec.mjs](scripts/check-openspec.mjs)
 | `openspec/changes/**`, `openspec/specs/**` | is one |
 | Everything else: tests, documentation, `scripts/`, `.github/`, `dev/`, `e2e/`, dependencies | no |
 
-Dependabot's pull requests carry the label from `.github/dependabot.yml`.
+`.github/dependabot.yml` asks for the label on Dependabot's pull requests.
+Dependabot applies only a label that exists in the repository: create `no-spec`
+once (Issues → Labels), or the pull requests go without it.
 
 ## Trying it on a real server
 
-Two stacks of the official image, one per supported version, each with data of
-its own ([dev/docker-compose.yml](dev/docker-compose.yml)):
+One stack of the official image, Mattermost 11.11.4
+([dev/docker-compose.yml](dev/docker-compose.yml)):
 
 ```bash
-MM_VERSION=11.11.4 MM_PORT=8066 docker compose -p mm-1114   -f dev/docker-compose.yml up -d
-MM_VERSION=12.2.1  MM_PORT=8065 docker compose -p mm-latest -f dev/docker-compose.yml up -d
-python3 dev/setup.py --base http://localhost:8066    # three accounts, a team, a channel
+docker compose -p mm-1114 -f dev/docker-compose.yml up -d   # at http://localhost:8065
+python3 dev/setup.py                                        # three accounts, a team, a channel
 ```
 
 Then install the bundle and run the checks — `dev/setup.py` prints the values:
 
 ```bash
-make dist PLATFORMS=linux-amd64          # the servers run on linux/amd64
-bash e2e/install.sh http://localhost:8066 dist/<bundle>.tar.gz
-MM_BASE=http://localhost:8066 MM_CHANNEL=<channel id> MM_DEMO=<post id> \
-    python3 e2e/api-check.py             # through the REST API
-MM_BASE=http://localhost:8066 MM_CHANNEL=<channel id> MM_DEMO=<post id> \
-    node e2e/ui-check.mjs shots          # in a headless Chrome, with real key events
+make dist PLATFORMS=linux-amd64          # the server runs on linux/amd64
+bash e2e/install.sh http://localhost:8065 dist/<bundle>.tar.gz
+MM_CHANNEL=<channel id> MM_DEMO=<post id> python3 e2e/api-check.py    # through the REST API
+MM_CHANNEL=<channel id> MM_DEMO=<post id> node e2e/ui-check.mjs shots  # in a headless Chrome, with real key events
 ```
 
 [e2e/README.md](e2e/README.md) says what the two checks cover and what they
-need. What they cannot see is listed in `AGENTS.md`.
+need, and how the screenshots of the README are taken afresh. What the checks
+cannot see is listed in `AGENTS.md`.
 
 ## Releases
 

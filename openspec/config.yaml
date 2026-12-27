@@ -11,9 +11,9 @@ context: |
   by a moderator is lifted only by a moderator.
   A plain edit of any post must keep working: a hook that returns no post makes
   the server refuse every edit on the server.
-  Verified on Mattermost 11.11.4 (the production version) and 12.2.1. Anything
-  that relies on Mattermost internals gets an entry in docs/api.md saying how it
-  was verified.
+  Verified on Mattermost 11.11.4 (the production version, and the only version
+  the plugin supports). Anything that relies on Mattermost internals gets an
+  entry in docs/api.md saying how it was verified.
   Every change reaches main through a pull request, and a pull request that
   changes the plugin's code is refused without an OpenSpec change
   (CONTRIBUTING.md).
