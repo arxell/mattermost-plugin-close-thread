@@ -23,10 +23,6 @@ People often lose track and start several threads on the same subject in differe
 - **Survives editing** — editing the root post cannot drop the mark: the server declines such an edit.
 - **Localized** — English / русский, following the user's Mattermost language.
 
-![A closed thread in the channel](docs/images/closed-thread.png)
-
-*The first thread is closed: marked in the header, without the Reply icon.*
-
 ![The post's actions menu with Close thread](docs/images/menu-close-thread.png)
 
 *Hover a post and open its actions menu: **Close thread** for an open thread,

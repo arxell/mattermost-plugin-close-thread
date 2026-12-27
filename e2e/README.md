@@ -48,10 +48,10 @@ whose first question was lost; no error from the plugin in the browser
 console. The screenshots land in the directory given as the argument.
 
 `screenshots.mjs` — no checks: a channel with a few threads, one of them
-closed, captured as the README shows it — the closed thread in the channel, the
-menu of an open thread, and the closed thread opened in the sidebar without its
-reply box. The channel is archived afterwards, and stays in the sidebar of the
-admin as an archived channel.
+closed, captured as the README shows it — the menu of an open thread, and the
+closed thread opened in the sidebar without its reply box. The channel is
+archived afterwards, and stays in the sidebar of the admin as an archived
+channel.
 
 ## What they need
 
