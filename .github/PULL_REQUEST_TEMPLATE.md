@@ -22,7 +22,7 @@ Or, when nothing of what the plugin does changes:
 
 - [ ] `make check-style` and `make test` pass
 - [ ] Checked on a real Mattermost where the change touches the hooks, the
-      routes or the post DOM — on 11.11.4 and 12.2.1 (`dev/` starts one; `e2e/`
+      routes or the post DOM — on 11.11.4 (`dev/` starts one; `e2e/`
       holds the checks; AGENTS.md says what else to look at)
 - [ ] README, `docs/api.md` and the CHANGELOG say what changed, where a user
       would notice it

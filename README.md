@@ -28,6 +28,11 @@
 *Hover a post and open its actions menu: **Close thread** for an open thread,
 **Open thread** for one you may reopen.*
 
+![A closed thread opened in the sidebar, without its reply box](docs/images/closed-thread-reply-box.png)
+
+*A closed thread opened in the sidebar: no reply box — the reason stands in its
+place.*
+
 ## Who can do what
 
 | | Author of the post | Moderator | Everyone else |
@@ -41,11 +46,11 @@ A thread closed by a moderator stays closed for its author: only a moderator ope
 
 ## Requirements
 
-- Mattermost **11.11.4** or newer — `min_server_version` in `plugin.json` names the
-  oldest version the plugin was verified on. Verified with one bundle on
-  **11.11.4** and **12.2.1**: the hooks, the plugin routes, the settings and the
-  web app. Both route prefixes Mattermost has used for plugins are supported
-  (see docs/api.md).
+- Mattermost **11.11.x** — the line the plugin is built and checked against,
+  verified on **11.11.4**, which `min_server_version` in `plugin.json` names: an
+  older server refuses the bundle rather than running code nobody tried there.
+  A newer server takes it too, but no other version was exercised. Both route
+  prefixes Mattermost has used for plugins are supported (see docs/api.md).
 - The web app part needs a browser with CSS `:has()` (Chrome 105+, Firefox 121+,
   Safari 15.4+) to hide the Reply icon of a closed thread. Older browsers keep the
   icon; the reply is still declined on sending.
@@ -112,8 +117,8 @@ make deploy        # upload + enable the bundle on $MM_SERVICESETTINGS_SITEURL
 Changes reach `main` through pull requests only, and a pull request that
 changes what the plugin does carries an OpenSpec change — a check in CI
 refuses it otherwise. [CONTRIBUTING.md](CONTRIBUTING.md) has the flow start
-to finish, [dev/](dev/) starts a local Mattermost of either supported version
-and [e2e/](e2e/) holds the checks to run against it.
+to finish, [dev/](dev/) starts a local Mattermost 11.11.4 and [e2e/](e2e/)
+holds the checks to run against it.
 
 A bundle carries four server binaries and weighs about 55 MB; for a quick local
 build take the one platform you need:
@@ -190,9 +195,10 @@ pull request otherwise. A pull request that changes no behavior is labeled
   closed thread in such a row keeps its Reply icon in the channel until a post
   of another author separates them. The thread is closed all the same: opened,
   it has no reply box, and a reply from any client is declined on sending.
-- **Other versions were not exercised.** The plugin was verified on 11.11.4
-  and 12.2.1 only, and declares 11.11.4 as its minimum: an older server refuses
-  it rather than running code nobody tried there.
+- **Only Mattermost 11.11.4 was exercised.** The plugin supports the 11.11
+  line and declares 11.11.4 as its minimum: an older server refuses it rather
+  than running code nobody tried there, and a newer one is neither checked nor
+  promised to work.
 - **A refused choice is silent on screen.** When the server declines "Close
   thread" or "Open thread" — the right was revoked, the server failed — the
   thread stays as it was and the error is in the browser console only.

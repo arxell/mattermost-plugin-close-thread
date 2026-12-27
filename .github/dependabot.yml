@@ -12,7 +12,7 @@ updates:
       - no-spec
     ignore:
       # The SDK the server part is built against: bumped by hand, for a
-      # reason, and tried on both supported servers (AGENTS.md).
+      # reason, and tried on a real server again (AGENTS.md).
       - dependency-name: github.com/mattermost/mattermost/server/public
   - package-ecosystem: npm
     directory: /webapp

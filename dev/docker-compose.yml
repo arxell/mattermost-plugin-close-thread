@@ -1,9 +1,8 @@
 # A local Mattermost to try the plugin on and to run the end-to-end checks
-# against. One stack per version, each with data of its own:
+# against: 11.11.4, the version the plugin supports.
 #
-#   MM_VERSION=11.11.4 MM_PORT=8066 docker compose -p mm-1114   -f dev/docker-compose.yml up -d
-#   MM_VERSION=12.2.1  MM_PORT=8065 docker compose -p mm-latest -f dev/docker-compose.yml up -d
-#   python3 dev/setup.py --base http://localhost:8066      # accounts, a team, a channel
+#   docker compose -p mm-1114 -f dev/docker-compose.yml up -d   # at http://localhost:8065
+#   python3 dev/setup.py                                        # accounts, a team, a channel
 #
 #   docker compose -p mm-1114 -f dev/docker-compose.yml stop      # stopped, data kept
 #   docker compose -p mm-1114 -f dev/docker-compose.yml down -v   # removed, data too
@@ -24,7 +23,8 @@ services:
 
   app:
     # The official images are amd64-only; on Apple Silicon they run under emulation.
-    # 11.11.4 unless MM_VERSION says otherwise: stop and down need no variable then.
+    # 11.11.4 unless MM_VERSION names another, and MM_PORT another port than 8065:
+    # stop and down need neither.
     image: mattermost/mattermost-enterprise-edition:${MM_VERSION:-11.11.4}
     platform: linux/amd64
     depends_on:

@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `e2e/screenshots.mjs` takes the screenshots of the README on a local server,
+  in a headless Chrome; the three images are of 0.2.0 on 11.11.4, and one more
+  shows a closed thread opened without its reply box.
+
+### Changed
+
+- The plugin supports Mattermost **11.11.x** and is checked against 11.11.4
+  alone: no other version is verified against, or mentioned in the README,
+  `docs/api.md`, `AGENTS.md` or the checks of `e2e/`. A newer server still takes
+  the bundle; nothing promises that it works there.
+- The headless Chrome and the calls to the API that the browser scripts of
+  `e2e/` share live in `e2e/browser.mjs`. The port Chrome is talked to on is
+  `CHROME_DEBUG_PORT`: `MM_PORT` is the server's port in `dev/docker-compose.yml`,
+  and a shell with it set broke `e2e/ui-check.mjs`.
+
+### Fixed
+
+- `e2e/ui-check.mjs` said nothing but a stack trace when Chrome did not start,
+  and screenshotted the web app while its loading screen was still up.
+- The links of the 0.2.0 and 0.1.0 entries pointed at a `v0.1.0` tag that was
+  never pushed.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
@@ -94,5 +118,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   internals, CI (lint, types, tests, bundle) and releases on `v*` tags.
 
 [Unreleased]: https://github.com/arxell/mattermost-plugin-close-thread/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/arxell/mattermost-plugin-close-thread/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/arxell/mattermost-plugin-close-thread/releases/tag/v0.1.0
+[0.2.0]: https://github.com/arxell/mattermost-plugin-close-thread/compare/6ca7605...v0.2.0
+[0.1.0]: https://github.com/arxell/mattermost-plugin-close-thread/tree/6ca7605
