@@ -46,6 +46,8 @@ CONTRIBUTING.md has the whole flow, start to finish.
   one per capability under `specs/`, a change in progress under `changes/`,
   finished ones under `changes/archive/` (see "Specification (OpenSpec)").
 - `scripts/check-openspec.mjs` — the gate of a pull request, with its tests.
+- `scripts/coverage-badge.mjs` — the two coverage badges of the README, with
+  its tests.
 - `dev/` — a local Mattermost 11.11.4 (`docker-compose.yml`), the version the
   plugin supports, and the script that seeds it (`setup.py`).
 - `e2e/` — the two checks against a real server, the headless Chrome they
@@ -61,7 +63,8 @@ CONTRIBUTING.md has the whole flow, start to finish.
 make check-style   # ESLint + tsc + go vet + gofmt (depends on apply)
 make test          # Go tests + vitest + the gate's tests (depends on apply)
 make check-spec    # the specifications validate + the pull request gate
-make coverage      # vitest with v8 coverage
+make coverage       # Go with a profile + vitest with v8 coverage
+make coverage-badge # what coverage measured, as the two badges of the README
 make dist          # webapp + server binaries + dist/close-thread-<version>.tar.gz
 make dist PLATFORMS=linux-amd64   # one platform, for a local server
 ```
@@ -172,6 +175,14 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
 - Mattermost 11.11 runs the plugin over `hashicorp/go-plugin` v1.8.0. The
   module is built against the SDK 11.11 uses (`server/public` v0.4.4); bump it
   only for a reason, and try the bundle on a real server again when you do.
+- Two coverage badges in the README — the server part's statements and the web
+  app's lines — are published by CI on every push to `main`: `make
+  coverage-badge` measures (`make coverage`) and writes `coverage-server.json`
+  and `coverage-webapp.json` (`scripts/coverage-badge.mjs`), and the workflow
+  pushes them to the `coverage-badge` branch, rewritten on every run. Both
+  files, and `server/coverage.out`, are gitignored on `main`. A test that
+  lowers the figures changes the badges on the next push: say why in the pull
+  request.
 
 ## Critical gotchas (learned the hard way)
 

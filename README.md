@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/arxell/mattermost-plugin-close-thread/actions/workflows/ci.yml/badge.svg)](https://github.com/arxell/mattermost-plugin-close-thread/actions/workflows/ci.yml)
 [![Download Latest Release](https://img.shields.io/badge/Download-Latest%20Release-blue)](https://github.com/arxell/mattermost-plugin-close-thread/releases/latest)
+[![webapp coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Farxell%2Fmattermost-plugin-close-thread%2Fcoverage-badge%2Fcoverage-webapp.json)](https://github.com/arxell/mattermost-plugin-close-thread/actions/workflows/ci.yml)
+[![server coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Farxell%2Fmattermost-plugin-close-thread%2Fcoverage-badge%2Fcoverage-server.json)](https://github.com/arxell/mattermost-plugin-close-thread/actions/workflows/ci.yml)
 
 **Close the discussion in a thread. The server declines new replies, whichever client they come from.**
 
@@ -109,10 +111,15 @@ Prerequisites: Node.js (version from `webapp/.nvmrc`, currently 24) and Go
 make check-style   # ESLint + TypeScript type check + go vet + gofmt
 make test          # Go unit tests + vitest + the tests of the pull request gate
 make check-spec    # the specifications validate, and the pull request gate passes
-make coverage      # vitest with v8 coverage report
-make dist          # build the plugin bundle (dist/*.tar.gz, four platforms)
-make deploy        # upload + enable the bundle on $MM_SERVICESETTINGS_SITEURL
+make coverage        # the server part's statements (Go) and the web app's lines (vitest, v8)
+make coverage-badge  # what make coverage measured, as the two coverage badges above
+make dist            # build the plugin bundle (dist/*.tar.gz, four platforms)
+make deploy          # upload + enable the bundle on $MM_SERVICESETTINGS_SITEURL
 ```
+
+CI measures the coverage on every push to `main` and publishes the two badges
+from its `coverage-badge` branch: `coverage-webapp.json` and
+`coverage-server.json`, written by `scripts/coverage-badge.mjs`.
 
 Changes reach `main` through pull requests only, and a pull request that
 changes what the plugin does carries an OpenSpec change — a check in CI
