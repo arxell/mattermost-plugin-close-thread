@@ -10,6 +10,11 @@ the same commit.
 declines a direct push, from an administrator too. Never commit to `main`.
 Work on a branch, open a pull request, and let a human merge it.
 
+- **`plugin-ci` and `openspec` are required to merge into `main`.** The
+  branch protection holds administrators too: nobody merges over a red
+  check. CodeQL reports, and is not required. A job renamed leaves its old
+  name required, and every pull request waiting for it: change the
+  protection in the same breath as the name.
 - **A change to what the plugin does carries an OpenSpec change.** Code is
   `server/*.go`, `webapp/src/**` and `plugin.json`; the pull request must
   touch `openspec/changes/` or `openspec/specs/`, or the `openspec` check
@@ -48,17 +53,18 @@ CONTRIBUTING.md has the whole flow, start to finish.
 - `scripts/check-openspec.mjs` — the gate of a pull request, with its tests.
 - `scripts/coverage-badge.mjs` — the two coverage badges of the README, with
   its tests.
-- `scripts/docs-in-step.test.mjs` — the README's table of capabilities and the
-  counts of `e2e/README.md`, checked against what there is.
+- `scripts/docs-in-step.test.mjs` — the README's table of capabilities, the
+  counts of `e2e/README.md` and the checks `main` requires, checked against
+  what there is: the jobs of the workflows.
 - `dev/` — a local Mattermost 11.11.4 (`docker-compose.yml`), the version the
   plugin supports, and the script that seeds it (`setup.py`).
 - `e2e/` — the two checks against a real server, the headless Chrome they
   share (`browser.mjs`), the script that takes the screenshots of the README
   (`screenshots.mjs`), and what they need (README). Take the screenshots again
   when what the plugin shows changes.
-- `.github/` — `ci.yml` (style, tests, bundle, the coverage badges),
-  `codeql-analysis.yml` (code scanning), `openspec.yml` (the gate), the pull
-  request template, the issue templates, `SECURITY.md`, Dependabot.
+- `.github/` — `ci.yml` (the Go modules, style, tests, bundle, the coverage
+  badges), `codeql-analysis.yml` (code scanning), `openspec.yml` (the gate),
+  the pull request template, the issue templates, `SECURITY.md`, Dependabot.
 - `.golangci.yml` — the linters `make check-style` runs over the server part.
 
 ## Dev loop
@@ -175,10 +181,11 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
 
 ## Publishing
 
-- CI runs the same make targets locally (`check-style`/`test`/`dist`) in an
-  explicit workflow. The reusable `mattermost/actions-workflows` plugin-ci
-  workflow is not used: it would be a second, untested way to build, and this
-  repository needs both Go and Node set up exactly as the Makefile expects.
+- CI runs the same make targets locally (`check-go-mod`, `check-style`, `test`,
+  `dist`) in an explicit workflow. The reusable `mattermost/actions-workflows`
+  plugin-ci workflow is not used: it would be a second, untested way to build,
+  and this repository needs both Go and Node set up exactly as the Makefile
+  expects.
 - Releases are tag-driven only: `git tag vX.Y.Z` (with `plugin.json` version
   bumped to match) triggers the release job — never create releases or tags
   manually without an explicit request. The bundle version comes from the git

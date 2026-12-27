@@ -20,10 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `[Unreleased]` in this file, in the same pull request.
 - `make check` runs everything a pull request has to pass; `make fix` fixes
   what a machine can (ESLint, gofmt, golangci-lint); `make check-go-mod`
-  fails when `go mod tidy` would change `go.mod` or `go.sum`.
+  fails when `go mod tidy` would change `go.mod` or `go.sum`. CI runs the
+  same check: an untidy `go.mod` or `go.sum` failed nothing there.
+- The `plugin-ci` and `openspec` checks are required to merge into `main`:
+  the branch protection holds administrators too, and nobody merges over a
+  red check.
 - A test keeps the documentation in step with what it describes: the README's
-  table of capabilities names the specifications there are, and
-  `e2e/README.md` counts the checks the two scripts make.
+  table of capabilities names the specifications there are, `e2e/README.md`
+  counts the checks the two scripts make, and `AGENTS.md` names the checks
+  `main` requires among the jobs of the workflows.
 - `e2e/screenshots.mjs` takes the screenshots of the README on a local server,
   in a headless Chrome; the two images are of 0.2.0 on 11.11.4: the menu of an
   open thread, and a closed thread opened without its reply box.

@@ -4,7 +4,8 @@
 
 - **`main` changes through pull requests only.** Work on a branch, open a pull
   request, and merge it once the checks pass and a review says so. The branch
-  protection rule on `main` declines a direct push — for administrators too.
+  protection rule on `main` declines a direct push — for administrators too —
+  and holds a merge back until `plugin-ci` and `openspec` are green.
 - **A pull request that changes what the plugin does carries an OpenSpec
   change.** The `openspec` check refuses it otherwise. A pull request that
   changes no behavior is labeled `no-spec`.
@@ -57,12 +58,12 @@ make dist          # dist/close-thread-<version>.tar.gz
 
 6. **Open the pull request.** The template asks for the name of the change,
    a release note and what was verified. The checks `plugin-ci`, `openspec`
-   and `CodeQL` have to pass.
+   and `CodeQL` have to pass; the first two are required to merge.
 
 7. **Keep the words in step.** README, `docs/api.md` and the CHANGELOG say
    what changed where a user would notice it. Where a test can read a document
-   back from what it describes, one does: the README's table of capabilities
-   and the counts of `e2e/README.md` are checked by
+   back from what it describes, one does: the README's table of capabilities,
+   the counts of `e2e/README.md` and the checks `main` requires are checked by
    `scripts/docs-in-step.test.mjs`.
 
 A specification says what the plugin must do; the code is how. Write the
