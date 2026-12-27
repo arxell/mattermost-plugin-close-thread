@@ -48,21 +48,28 @@ CONTRIBUTING.md has the whole flow, start to finish.
 - `scripts/check-openspec.mjs` — the gate of a pull request, with its tests.
 - `scripts/coverage-badge.mjs` — the two coverage badges of the README, with
   its tests.
+- `scripts/docs-in-step.test.mjs` — the README's table of capabilities and the
+  counts of `e2e/README.md`, checked against what there is.
 - `dev/` — a local Mattermost 11.11.4 (`docker-compose.yml`), the version the
   plugin supports, and the script that seeds it (`setup.py`).
 - `e2e/` — the two checks against a real server, the headless Chrome they
   share (`browser.mjs`), the script that takes the screenshots of the README
   (`screenshots.mjs`), and what they need (README). Take the screenshots again
   when what the plugin shows changes.
-- `.github/` — `ci.yml` (style, tests, bundle), `openspec.yml` (the gate), the
-  pull request template, Dependabot.
+- `.github/` — `ci.yml` (style, tests, bundle, the coverage badges),
+  `codeql-analysis.yml` (code scanning), `openspec.yml` (the gate), the pull
+  request template, the issue templates, `SECURITY.md`, Dependabot.
+- `.golangci.yml` — the linters `make check-style` runs over the server part.
 
 ## Dev loop
 
 ```bash
-make check-style   # ESLint + tsc + go vet + gofmt (depends on apply)
+make check         # all of it: what a pull request has to pass
+make check-style   # ESLint + tsc + go vet + gofmt + golangci-lint (depends on apply)
+make fix           # what a machine can fix: ESLint, gofmt, golangci-lint
 make test          # Go tests + vitest + the gate's tests (depends on apply)
 make check-spec    # the specifications validate + the pull request gate
+make check-go-mod  # go.mod and go.sum as `go mod tidy` leaves them
 make coverage       # Go with a profile + vitest with v8 coverage
 make coverage-badge # what coverage measured, as the two badges of the README
 make dist          # webapp + server binaries + dist/close-thread-<version>.tar.gz
@@ -103,9 +110,10 @@ done, install the bundle on a local server and check through the REST API that:
 - after enabling: `GET /api/v4/plugins` lists the plugin among `active`, and
   the server log has no `Unable to activate plugin` — enabling answers `OK`
   whatever happened (gotcha 13).
-- in the browser console on 11.11.4, an exception from `mattermost-ai` about
-  no valid account for the username `ai` is not ours: the bundled plugin looks
-  its bot up when a page starts, and a local server has none.
+- in the browser console, an exception from `mattermost-ai` about no valid
+  account for the username `ai` is not ours: that plugin looks its bot up when
+  a page starts, and a local server has none. It is not installed on a stack
+  started with the `dev/docker-compose.yml` of today.
 
 The checklist above is what `e2e/` runs for you: `e2e/api-check.py` through the
 REST API and `e2e/ui-check.mjs` in a headless Chrome with real key events.
@@ -114,7 +122,7 @@ which every script below takes as its default — seed it, install the bundle,
 and run both checks before calling a change done:
 
 ```bash
-docker compose -p mm-1114 -f dev/docker-compose.yml up -d
+docker compose -p mm-1114 -f dev/docker-compose.yml up -d --wait   # a server to check on
 python3 dev/setup.py                                      # prints MM_CHANNEL and MM_DEMO
 e2e/install.sh http://localhost:8065 dist/<bundle>.tar.gz   # bash e2e/install.sh … when not executable
 MM_CHANNEL=<id> MM_DEMO=<id> python3 e2e/api-check.py
@@ -123,6 +131,11 @@ MM_CHANNEL=<id> MM_DEMO=<id> node e2e/ui-check.mjs shots
 
 Another port: `MM_PORT` starts the server on it (`dev/docker-compose.yml`) and
 `MM_BASE` (or `--base`) points the scripts at it.
+
+The server is one to check on: its settings turn the first-visit tour, the
+banners and the bundled plugins off, so that nothing stands between the web
+app and a check (`dev/docker-compose.yml`, after mattermost-plugin-wrangler's
+test server). A stack started before that was set keeps what it installed.
 
 The checks refuse a server that is not local: they post, delete and change the
 Moderators setting. What they cannot see is in the gotchas below.
@@ -183,6 +196,19 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
   files, and `server/coverage.out`, are gitignored on `main`. A test that
   lowers the figures changes the badges on the next push: say why in the pull
   request.
+
+- CodeQL reads the server part and the web app on every push, every pull
+  request and once a week (`.github/workflows/codeql-analysis.yml`); the
+  findings are under Security → Code scanning, errors only.
+
+## Pull requests and commits
+
+- The subject of a commit is one line; the reasons go into the body.
+- No `Co-Authored-By` trailer naming an agent.
+- A pull request fills in its template, the release note included: the block
+  is the line that goes under `[Unreleased]` in the CHANGELOG in the same pull
+  request, or `NONE`.
+- A security problem is not an issue: `SECURITY.md` says where it goes.
 
 ## Critical gotchas (learned the hard way)
 
@@ -273,6 +299,12 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
     any private channel of the server — closed threads they cannot see. The
     answer is true for a member of the channel and for a system admin in every
     channel, and for nobody else (tried on 11.11.4, `e2e/api-check.py`).
+20. **golangci-lint is built and run with the toolchain `go.mod` names.** Built
+    with a newer Go, it cannot read the standard library it analyzes
+    (`export data version 4 is greater than maximum supported version 2`) —
+    over stray Go files under `webapp/node_modules/`, when it is given
+    `./...` from the root. `make install-go-tools` and the Makefile set
+    `GOTOOLCHAIN` to the `go` directive; the tool is run over `./server/...`.
 
 ## User decisions that must not be violated
 
@@ -322,6 +354,13 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
   matters: no post back from `MessageWillBeUpdated` means rejection, and posts
   make a round trip through JSON. Keep the fake honest — a fake that is kinder
   than the server hides bugs (gotcha 1).
+- A bug fix carries a test that fails without the fix and goes through the
+  production wiring — a route, a hook, a registration — not only through the
+  helper that changed. Ask of a test first: if it fails, is it a real bug?
+  A test of the order of validations or of which error comes first is none.
+- A number or a name written into a document is read back from what it
+  describes by a test where it can be: `scripts/docs-in-step.test.mjs` keeps
+  the README's table of capabilities and the counts of `e2e/README.md` in step.
 
 ## Toolchain decisions
 
@@ -341,6 +380,11 @@ npx -y @fission-ai/openspec@latest archive <name> -y     # folds the delta into 
   carried twelve vulnerabilities `govulncheck` found reachable; 1.26.12 none.
   `engines.node` of the web app says what jsdom and vitest require, and
   `webapp/.nvmrc` is the Node CI and the checks run on.
+- `golangci-lint` v2.9.0 runs the linters of mattermost-plugin-wrangler
+  (`.golangci.yml`), with the exclusions this code needs. One finding is left
+  on purpose: the local `configuration` in `OnConfigurationChange` is named
+  after its type, and renaming it edits a file the OpenSpec gate watches — a
+  change for a pull request labeled `no-spec`.
 - Dependabot leaves the Mattermost SDK and the majors of the libraries the
   host provides alone (`.github/dependabot.yml`). What `npm audit` still
   reports comes with `@mattermost/eslint-plugin`, which depends on

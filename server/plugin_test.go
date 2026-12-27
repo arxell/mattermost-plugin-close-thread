@@ -122,18 +122,18 @@ func (a *fakeAPI) LogError(_ string, _ ...any) {}
 
 // throughJSON gives the post the shape it has after the server has sent it.
 func throughJSON(post *model.Post) *model.Post {
-	var copy model.Post
+	var sent model.Post
 
 	data, err := json.Marshal(post)
 	if err != nil {
 		panic(err)
 	}
 
-	if err = json.Unmarshal(data, &copy); err != nil {
+	if err = json.Unmarshal(data, &sent); err != nil {
 		panic(err)
 	}
 
-	return &copy
+	return &sent
 }
 
 func newTestPlugin(t *testing.T, moderators string, posts ...*model.Post) (*Plugin, *fakeAPI) {

@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `golangci-lint` v2.9.0 with the linters of mattermost-plugin-wrangler runs
+  over the server part in `make check-style` and in CI (`.golangci.yml`).
+- CodeQL reads the server part and the web app on every push, every pull
+  request and once a week; the findings are under Security → Code scanning.
+- Templates for a bug report and a feature request
+  (`.github/ISSUE_TEMPLATE/`), and `SECURITY.md`: how to report a
+  vulnerability privately, and which versions get fixes.
+- The pull request template asks for a release note: the line that goes under
+  `[Unreleased]` in this file, in the same pull request.
+- `make check` runs everything a pull request has to pass; `make fix` fixes
+  what a machine can (ESLint, gofmt, golangci-lint); `make check-go-mod`
+  fails when `go mod tidy` would change `go.mod` or `go.sum`.
+- A test keeps the documentation in step with what it describes: the README's
+  table of capabilities names the specifications there are, and
+  `e2e/README.md` counts the checks the two scripts make.
 - `e2e/screenshots.mjs` takes the screenshots of the README on a local server,
   in a headless Chrome; the three images are of 0.2.0 on 11.11.4, and one more
   shows a closed thread opened without its reply box.
@@ -19,6 +34,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The server `dev/` starts is one to check on, with the settings
+  mattermost-plugin-wrangler starts its test server with: no first-visit
+  tour, no banners, no bundled plugins, no rate limits — and a healthcheck,
+  so `docker compose up --wait` waits for the server to be ready. With them
+  the UI check passes on a server seeded a moment ago, and the README's
+  screenshots are taken on such a server.
 - The plugin supports Mattermost **11.11.x** and is checked against 11.11.4
   alone: no other version is verified against, or mentioned in the README,
   `docs/api.md`, `AGENTS.md` or the checks of `e2e/`. A newer server still takes

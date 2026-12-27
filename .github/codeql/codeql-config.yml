@@ -1,0 +1,15 @@
+name: "CodeQL config"
+
+# Only errors are reported, and tests are not scanned: the configuration
+# mattermost-plugin-wrangler analyses with.
+query-filters:
+  - exclude:
+      problem.severity:
+        - warning
+        - recommendation
+  - exclude:
+      id: go/log-injection
+
+paths-ignore:
+  - "**/*_test.go"
+  - "**/*.test.*"

@@ -11,6 +11,11 @@
 - **Tried on a real Mattermost before it is called done.** The unit tests
   cannot stand in for a server — two of the bugs found in 0.1.0 passed every
   unit test ([AGENTS.md](AGENTS.md), "Testing against a real server").
+- **A pull request carries its release note.** The `release-note` block of the
+  template is the line that goes under `[Unreleased]` in the CHANGELOG, in the
+  same pull request — or `NONE`, when nothing changes for a user.
+- **A security problem is not an issue.** [SECURITY.md](SECURITY.md) says where
+  it goes.
 
 ## Set up
 
@@ -18,7 +23,9 @@ Node.js (the version in `webapp/.nvmrc`) and Go (the version in `go.mod`),
 then:
 
 ```bash
-make check-style   # ESLint + TypeScript + go vet + gofmt
+make check         # all of it: what a pull request has to pass
+make check-style   # ESLint + TypeScript + go vet + gofmt + golangci-lint
+make fix           # what a machine can fix: ESLint, gofmt, golangci-lint
 make test          # Go + vitest + the tests of the pull request gate
 make check-spec    # the specifications validate, and the gate passes
 make dist          # dist/close-thread-<version>.tar.gz
@@ -48,11 +55,15 @@ make dist          # dist/close-thread-<version>.tar.gz
    delta into `openspec/specs/`. The archive and the code land in the same
    pull request.
 
-6. **Open the pull request.** The template asks for the name of the change and
-   for what was verified. The checks `plugin-ci` and `openspec` have to pass.
+6. **Open the pull request.** The template asks for the name of the change,
+   a release note and what was verified. The checks `plugin-ci`, `openspec`
+   and `CodeQL` have to pass.
 
 7. **Keep the words in step.** README, `docs/api.md` and the CHANGELOG say
-   what changed where a user would notice it.
+   what changed where a user would notice it. Where a test can read a document
+   back from what it describes, one does: the README's table of capabilities
+   and the counts of `e2e/README.md` are checked by
+   `scripts/docs-in-step.test.mjs`.
 
 A specification says what the plugin must do; the code is how. Write the
 requirements so that they survive a rewrite — no function names, no file
@@ -89,9 +100,12 @@ One stack of the official image, Mattermost 11.11.4
 ([dev/docker-compose.yml](dev/docker-compose.yml)):
 
 ```bash
-docker compose -p mm-1114 -f dev/docker-compose.yml up -d   # at http://localhost:8065
-python3 dev/setup.py                                        # three accounts, a team, a channel
+docker compose -p mm-1114 -f dev/docker-compose.yml up -d --wait   # at http://localhost:8065
+python3 dev/setup.py                                             # three accounts, a team, a channel
 ```
+
+The server is one to check on: no first-visit tour, no banners and no bundled
+plugins stand between the web app and a check.
 
 Then install the bundle and run the checks — `dev/setup.py` prints the values:
 

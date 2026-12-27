@@ -35,8 +35,30 @@ services:
     environment:
       MM_SQLSETTINGS_DRIVERNAME: postgres
       MM_SQLSETTINGS_DATASOURCE: postgres://mmuser:mmpass@db:5432/mattermost?sslmode=disable
+      MM_PLUGINSETTINGS_ENABLE: "true"
       MM_PLUGINSETTINGS_ENABLEUPLOADS: "true"
       MM_SERVICESETTINGS_SITEURL: http://localhost:${MM_PORT:-8065}
+      # A server to check on, not to run. Nothing to click away before the web
+      # app is usable — no first-visit tour, no banners — and no bundled
+      # plugins: the settings mattermost-plugin-wrangler starts its test
+      # server with. The browser scripts of e2e/ used to wave the tour away.
+      MM_PLUGINSETTINGS_AUTOMATICPREPACKAGEDPLUGINS: "false"
+      MM_SERVICESETTINGS_ENABLEONBOARDINGFLOW: "false"
+      MM_SERVICESETTINGS_ENABLETUTORIAL: "false"
+      MM_SERVICESETTINGS_ENABLESECURITYFIXALERT: "false"
+      MM_ANNOUNCEMENTSETTINGS_ADMINNOTICESENABLED: "false"
+      MM_ANNOUNCEMENTSETTINGS_USERNOTICESENABLED: "false"
+      MM_RATELIMITSETTINGS_ENABLE: "false"
+      MM_EMAILSETTINGS_REQUIREEMAILVERIFICATION: "false"
+      # The image has neither a shell nor curl: the healthcheck asks mmctl over
+      # its local socket, and `docker compose up --wait` waits for it.
+      MM_SERVICESETTINGS_ENABLELOCALMODE: "true"
+    healthcheck:
+      test: ["CMD", "/mattermost/bin/mmctl", "--local", "system", "status"]
+      interval: 5s
+      timeout: 10s
+      retries: 60
+      start_period: 20s
 
 volumes:
   db-data:

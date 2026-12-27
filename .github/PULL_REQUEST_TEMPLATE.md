@@ -2,6 +2,13 @@
 
 <!-- One or two sentences a reviewer reads first. Link the issue, if there is one. -->
 
+## Release note
+
+<!-- One line, past tense, for a user: it is what goes under [Unreleased] in
+     CHANGELOG.md, in this pull request. NONE when nothing changes for a user. -->
+```release-note
+```
+
 ## OpenSpec
 
 <!-- A change to what the plugin does (server/*.go, webapp/src/**, plugin.json)
@@ -20,9 +27,11 @@ Or, when nothing of what the plugin does changes:
 
 ## Verified
 
-- [ ] `make check-style` and `make test` pass
+- [ ] `make check` passes — style, tests, the Go modules in step, the gate
 - [ ] Checked on a real Mattermost where the change touches the hooks, the
       routes or the post DOM — on 11.11.4 (`dev/` starts one; `e2e/`
       holds the checks; AGENTS.md says what else to look at)
 - [ ] README, `docs/api.md` and the CHANGELOG say what changed, where a user
       would notice it
+- [ ] Where the look of the plugin changed, the screenshots of the README are
+      taken again (`node e2e/screenshots.mjs`)
