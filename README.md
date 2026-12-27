@@ -11,6 +11,8 @@
 
 </div>
 
+People often lose track and start several threads on the same subject in different channels. The problem can be solved in more than one way; this plugin offers one of them: close such threads, with no way to post into them, so that people discuss the problem in one place.
+
 ## Features
 
 - **Close from the post menu** — hover a post, open its "Message actions" menu and pick **🔒 Close thread**. The thread then carries a **🔒 Discussion closed** mark in the post header and loses its Reply icon.
