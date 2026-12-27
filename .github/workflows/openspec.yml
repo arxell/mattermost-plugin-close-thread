@@ -19,6 +19,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A required check of main (AGENTS.md, "Pull requests"): renamed, the branch
+  # protection still waits for `openspec`, and so does every pull request.
   openspec:
     runs-on: ubuntu-latest
     timeout-minutes: 10
