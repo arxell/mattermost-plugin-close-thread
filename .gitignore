@@ -15,6 +15,9 @@ webapp/coverage/
 # Written by `make coverage`; read by scripts/coverage-badge.mjs
 server/coverage.out
 
+# The Go tool `make install-go-tools` builds
+bin/
+
 # The coverage badges CI publishes on the coverage-badge branch
 /coverage-*.json
 

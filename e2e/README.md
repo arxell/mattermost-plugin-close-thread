@@ -18,12 +18,12 @@ check first: it leaves `MM_DEMO` closed, as the UI check expects.
 `node e2e/screenshots.mjs` without a directory writes the images into
 `docs/images`.
 
-**Known limit.** The UI check passes on servers that have been in use for a
-while. On a server seeded a moment ago it failed to find the plugin's items in
-the menu of a post, although the web app loads the plugin and the API check
-passes; the cause is not understood yet — the first-visit tour of the web app
-is waved away, and it is not that. Until it is, open the channel once as the
-admin in a browser of your own before running the UI check on a fresh server.
+The server `dev/` starts has no first-visit tour and no banners
+(`dev/docker-compose.yml`), and the UI check passes on a server seeded a
+moment ago: tried on a fresh stack. It used to fail there — the plugin's items
+were not found in the menu of a post — and the cause was never found. The
+browser scripts still wave a tour away, for a server started with other
+settings.
 
 ## What they check
 

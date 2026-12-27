@@ -16,12 +16,18 @@ PLATFORMS ?= linux-amd64 linux-arm64 darwin-amd64 darwin-arm64
 
 MM_SERVICESETTINGS_SITEURL ?= http://localhost:8065
 
+# The Go tool `make check-style` runs, built with the toolchain go.mod names:
+# a tool built with a newer Go cannot read the standard library it analyzes.
+GOLANGCI_LINT_VERSION := v2.9.0
+GO_TOOLS_TOOLCHAIN := $(shell $(GO) list -m -f '{{.GoVersion}}' 2>/dev/null)
+GOLANGCI_LINT := bin/golangci-lint
+
 SERVER_DIST := server/dist
 SERVER_COVERAGE := server/coverage.out
 SERVER_SOURCES := $(wildcard server/*.go) go.mod go.sum
 SERVER_BINARIES := $(addprefix $(SERVER_DIST)/plugin-,$(PLATFORMS))
 
-.PHONY: all apply webapp server bundle dist clean check check-style test spec-validate check-spec coverage coverage-badge watch deploy
+.PHONY: all apply webapp server bundle dist clean check check-style fix install-go-tools test check-go-mod spec-validate check-spec coverage coverage-badge watch deploy
 
 all: dist
 
@@ -55,14 +61,32 @@ bundle: webapp server
 
 dist: bundle
 
-check: apply webapp/node_modules
-	cd webapp && npm run check-types
+# Everything a pull request has to pass, in one go.
+check: check-style test check-go-mod check-spec
+
+# The Go tool check-style runs, in bin/ (gitignored). Go's build cache makes a
+# second call quick.
+install-go-tools:
+	GOTOOLCHAIN=go$(GO_TOOLS_TOOLCHAIN) GOBIN=$(CURDIR)/bin $(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+
+# go.mod and go.sum as `go mod tidy` leaves them. On a difference they are left
+# as tidy made them, to be looked at.
+check-go-mod:
+	GOTOOLCHAIN=go$(GO_TOOLS_TOOLCHAIN) $(GO) mod tidy
+	git diff --exit-code -- go.mod go.sum
 
 # gofmt from the toolchain that vets: a gofmt missing from the PATH used to
 # make the format check pass on an empty list.
-check-style: apply webapp/node_modules
+check-style: apply webapp/node_modules install-go-tools
 	cd webapp && npm run lint && npm run check-types
 	cd server && $(GO) vet ./... && test -z "$$("$(shell $(GO) env GOROOT)/bin/gofmt" -l .)"
+	GOTOOLCHAIN=go$(GO_TOOLS_TOOLCHAIN) $(GOLANGCI_LINT) run ./server/...
+
+# What a machine can fix: ESLint, gofmt, and what golangci-lint has a fix for.
+fix: apply webapp/node_modules install-go-tools
+	cd webapp && npm run fix
+	"$(shell $(GO) env GOROOT)/bin/gofmt" -w server
+	GOTOOLCHAIN=go$(GO_TOOLS_TOOLCHAIN) $(GOLANGCI_LINT) run --fix ./server/...
 
 # The glob is Node's own: a directory given to --test is understood from
 # Node 26 only, and CI runs the version webapp/.nvmrc names.
@@ -105,5 +129,5 @@ deploy: dist
 	@echo "Deployed and enabled $(PLUGIN_ID) on $(MM_SERVICESETTINGS_SITEURL)"
 
 clean:
-	rm -rf dist $(SERVER_DIST) webapp/dist webapp/node_modules
+	rm -rf dist $(SERVER_DIST) webapp/dist webapp/node_modules bin
 	rm -f $(SERVER_COVERAGE)

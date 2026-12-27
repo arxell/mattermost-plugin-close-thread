@@ -1,0 +1,56 @@
+# golangci-lint v2, run by `make check-style` over the server part. The
+# linters are those of mattermost-plugin-wrangler — the set Mattermost's
+# plugins run — with only the exclusions this code needs.
+version: 2
+
+run:
+  timeout: 5m
+  modules-download-mode: readonly
+
+linters:
+  disable-all: true
+  enable:
+    - bodyclose
+    - errcheck
+    - gocritic
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nakedret
+    - revive
+    - staticcheck
+    - unconvert
+    - unused
+    - whitespace
+  settings:
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+    misspell:
+      locale: US
+  exclusions:
+    rules:
+      # Names and comments are the author's to choose; the rest of revive
+      # applies.
+      - linters:
+          - revive
+        text: "var-naming|error-naming|exported|increment-decrement|error-strings|if-return|unused-parameter|blank-imports|empty-block|package-comments"
+      # OnConfigurationChange names its local after its type (`var
+      # configuration configuration`). Renaming it edits a file the OpenSpec
+      # gate watches: a change for a pull request labeled no-spec.
+      - path: ^server/plugin\.go$
+        linters:
+          - govet
+        text: 'shadow: declaration of "configuration"'
+      # A test makes its own calls, and closes what it opens by hand.
+      - path: _test\.go
+        linters:
+          - bodyclose
+
+formatters:
+  disable-all: true
+  enable:
+    - gofmt
+    - goimports

@@ -108,7 +108,9 @@ Prerequisites: Node.js (version from `webapp/.nvmrc`, currently 24) and Go
 (version from `go.mod`).
 
 ```bash
-make check-style   # ESLint + TypeScript type check + go vet + gofmt
+make check         # all of it: what a pull request has to pass
+make check-style   # ESLint + TypeScript + go vet + gofmt + golangci-lint
+make fix           # what a machine can fix: ESLint, gofmt, golangci-lint
 make test          # Go unit tests + vitest + the tests of the pull request gate
 make check-spec    # the specifications validate, and the pull request gate passes
 make coverage        # the server part's statements (Go) and the web app's lines (vitest, v8)
@@ -217,6 +219,12 @@ pull request otherwise. A pull request that changes no behavior is labeled
   the server accepts replies to a closed thread and the web app shows neither
   the mark nor the menu; the lock record stays in the root post, and the thread
   is closed again once the plugin is enabled.
+
+## Security
+
+Found a vulnerability? Please report it privately: [SECURITY.md](SECURITY.md)
+says how, and which versions get fixes. [CodeQL](https://github.com/arxell/mattermost-plugin-close-thread/security/code-scanning)
+reads the server part and the web app on every change.
 
 ## License
 
